@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pretty notes</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f4f7;--panel:#fff;--panel2:#f8fafc;--ink:#16202c;--dim:#667385;--line:#d5dbe3;--accent:#2f5bea;--on:#fff;--fix:#fbeab8;--del:#fbdcdc;--mod:#d2f4ea;--err:#b42318}
+@media(prefers-color-scheme:dark){:root{--bg:#0e141c;--panel:#16202b;--panel2:#121a24;--ink:#e4ebf2;--dim:#8d9bad;--line:#26323f;--accent:#7b9cff;--on:#0e141c;--fix:#5a4a1a;--del:#5a2630;--mod:#1b4a3e;--err:#fda29b}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+[hidden]{display:none!important}
+
+header,#toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px 0}
+#toolbar{padding-top:6px;overflow-x:auto;flex-wrap:nowrap}
+.spacer{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;border-radius:0;padding:5px 10px;font-size:13px;background:transparent;color:var(--dim)}
+.seg button.active{background:var(--accent);color:var(--on)}
+
+main{flex:1;min-height:0;display:flex;flex-direction:column;margin:8px 12px 0;gap:8px}
+#workspace{flex:1;min-height:0;display:flex;gap:10px}
+textarea,#preview,#review{flex:1;min-width:0;min-height:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit}
+textarea{padding:14px;resize:none;outline:none;font:15px/1.55 ui-monospace,Menlo,monospace}
+textarea:focus{border-color:var(--accent)}
+#preview{overflow:auto;padding:14px 18px}
+#preview :first-child{margin-top:0}
+#preview table{border-collapse:collapse;width:100%;margin:10px 0}
+#preview th,#preview td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+#preview th{background:var(--panel2)}
+#preview pre{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto}
+#preview code{font:13.5px/1.45 ui-monospace,Menlo,monospace}
+#preview blockquote{margin:8px 0;padding:4px 12px;border-left:3px solid var(--accent);color:var(--dim)}
+
+.mmd-wrap{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);overflow:auto;text-align:center}
+.mmd-wrap svg{max-width:100%;height:auto}
+.mmd-dl{margin-top:8px}
+.mmd-err{color:var(--err);font-size:13px;margin-top:6px}
+
+#review{overflow:auto;padding:14px}
+#sum{font-weight:600}
+#hint,#flags{color:var(--dim);font-size:13.5px}
+.rev-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0}
+#flags{padding-left:18px;margin:8px 0 0}
+#flags li{margin-bottom:4px}
+.flag-btn{font-size:12px;padding:2px 8px;margin-left:6px;border-radius:6px;cursor:pointer}
+#diff{white-space:pre-wrap;word-break:break-word;margin:12px 0;font:14.5px/1.55 ui-monospace,Menlo,monospace}
+ins{background:var(--fix);text-decoration:none;border-radius:3px}
+ins.mod{background:var(--mod)}
+del{background:var(--del);border-radius:3px}
+
+#aiPanel{max-height:38%;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+#aiHead{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel2);border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
+#aiBody{flex:1;overflow:auto;padding:12px 14px;font-size:14px}
+#aiBody pre{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto}
+
+footer{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px}
+button{font:inherit;font-weight:600;border:0;border-radius:9px;padding:8px 13px;background:var(--accent);color:var(--on);cursor:pointer;white-space:nowrap}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.sm{padding:4px 9px;font-size:13px;font-weight:500}
+button:disabled{opacity:.45;cursor:not-allowed}
+select,input[type=text],input[type=password],input[type=url]{font:inherit;font-size:13.5px;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+select{max-width:13em}
+#noteSelect{max-width:14em;font-weight:600}
+#status{flex:1;min-width:120px;color:var(--dim);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-width:560px;width:calc(100% - 24px);padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.28)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.dlg-head h3{margin:0;font-size:17px}
+.grid{display:grid;gap:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card{border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--panel2)}
+.card h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.muted{color:var(--dim);font-size:12.5px}
+.tpl-item{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
+.tpl-item.rec{border-color:var(--accent)}
+.badge{font-size:11px;padding:2px 6px;border-radius:99px;background:var(--accent);color:var(--on)}
+@media(max-width:700px){#workspace{flex-direction:column}#aiPanel{max-height:45%}}
+</style>
+</head>
+<body>
+<header>
+  <select id="noteSelect" title="Switch note"></select>
+  <button id="newNote" class="ghost sm" title="New note">+ Note</button>
+  <button id="delNote" class="ghost sm" title="Delete note">Delete</button>
+  <button id="exportMd" class="ghost sm" title="Download Markdown">Export .md</button>
+  <div class="spacer"></div>
+  <div class="seg" role="tablist" aria-label="View mode">
+    <button id="vWrite" class="active">Write</button>
+    <button id="vSplit">Split</button>
+    <button id="vPreview">Preview</button>
+  </div>
+  <button id="openTemplates" class="ghost sm">Templates</button>
+  <button id="openSettings" class="ghost sm">⚙ Providers</button>
+</header>
+
+<div id="toolbar" aria-label="Formatting helpers">
+  <button class="ghost sm" data-ins="# " data-line="1">H1</button>
+  <button class="ghost sm" data-ins="## " data-line="1">H2</button>
+  <button class="ghost sm" data-wrap="**">B</button>
+  <button class="ghost sm" data-wrap="*">I</button>
+  <button class="ghost sm" data-ins="- " data-line="1">List</button>
+  <button class="ghost sm" data-ins="- [ ] " data-line="1">Task</button>
+  <button class="ghost sm" data-wrap="`">Code</button>
+  <button class="ghost sm" data-block="&#10;| Column 1 | Column 2 |&#10;| --- | --- |&#10;| Item | Value |&#10;">Table</button>
+  <button class="ghost sm" data-block="&#10;```mermaid&#10;mindmap&#10;  root((Topic))&#10;    Branch A&#10;      Detail 1&#10;    Branch B&#10;```&#10;">Mindmap</button>
+  <button class="ghost sm" data-block="&#10;```mermaid&#10;pie title Breakdown&#10;  &quot;Part A&quot; : 60&#10;  &quot;Part B&quot; : 40&#10;```&#10;">Chart</button>
+</div>
+
+<main>
+  <div id="workspace">
+    <textarea id="note" placeholder="Write a note…" spellcheck="false"></textarea>
+    <article id="preview" hidden></article>
+  </div>
+
+  <section id="review" hidden>
+    <div id="sum"></div>
+    <div id="hint">Amber: your words, restored. Green: model's edit kept. Red: text removed.</div>
+    <div class="rev-bar">
+      <label><input type="checkbox" id="keepcase"> Keep my capitalisation</label>
+      <button id="autoclean" class="ghost sm">Auto cleanup</button>
+    </div>
+    <div id="diff"></div>
+    <ul id="flags"></ul>
+  </section>
+
+  <aside id="aiPanel" hidden>
+    <div id="aiHead">
+      <span id="aiTitle">AI Output</span>
+      <div class="spacer"></div>
+      <button id="aiInsert" class="ghost sm">Append to Note</button>
+      <button id="aiCopy" class="ghost sm">Copy</button>
+      <button id="aiClose" class="ghost sm">Close</button>
+    </div>
+    <div id="aiBody"></div>
+  </aside>
+</main>
+
+<footer>
+  <select id="backend" title="Choose AI model or external provider"></select>
+  <button id="pretty" data-action="pretty">Pretty</button>
+  <button id="polish" class="ghost sm" data-action="polish" title="Fix grammar, typos, and clarity with diff review">Polish</button>
+  <button id="summarize" class="ghost sm" data-action="summary">Summarize</button>
+  <button id="suggest" class="ghost sm" data-action="suggest">Suggest</button>
+  <button id="diagram" class="ghost sm" data-action="diagram">Diagram</button>
+  <button id="cancel" class="ghost" hidden>Cancel</button>
+  <button id="undo" class="ghost" hidden>Undo</button>
+  <button id="accept" hidden>Accept</button>
+  <button id="discard" class="ghost" hidden>Discard</button>
+  <span id="status"></span>
+</footer>
+
+<dialog id="settingsDlg">
+  <div class="dlg-head">
+    <h3>External AI Providers</h3>
+    <button id="closeSettings" class="ghost sm">Close</button>
+  </div>
+  <div class="grid">
+    <p class="muted" style="margin:0">Keys and URLs stay in your browser's <code>localStorage</code>. Direct browser calls work out of the box for Groq and OpenRouter. For Ollama, start it with <code>OLLAMA_ORIGINS="*"</code>; for <code>llama-server</code>, ensure CORS is allowed.</p>
+    <div id="providerCards" class="grid"></div>
+  </div>
+</dialog>
+
+<dialog id="templatesDlg">
+  <div class="dlg-head">
+    <h3>Note Templates</h3>
+    <div class="row">
+      <button id="suggestTplBtn" class="ghost sm">✨ AI Suggest</button>
+      <button id="saveTplBtn" class="ghost sm">+ Save Current</button>
+      <button id="closeTemplates" class="ghost sm">Close</button>
+    </div>
+  </div>
+  <div id="tplStatus" class="muted" style="margin-bottom:8px"></div>
+  <div id="tplList" class="grid"></div>
+</dialog>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const noteEl = $("note"), previewEl = $("preview"), statusEl = $("status");
+
+const TF = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
+const MARKED_CDN = "https://cdn.jsdelivr.net/npm/marked@18/lib/marked.esm.js";
+const PURIFY_CDN = "https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.es.mjs";
+const MERMAID_CDN = "https://cdn.jsdelivr.net/npm/mermaid@12/dist/mermaid.esm.min.mjs";
+
+const WEBGPU_MODELS = {
+  qwen2b:  { id: "onnx-community/Qwen3.5-2B-ONNX-OPT", qwen: true, label: "Qwen3.5 2B" },
+  qwen08b: { id: "onnx-community/Qwen3.5-0.8B-ONNX-OPT", qwen: true, label: "Qwen3.5 0.8B" },
+  lfm3:    { id: "daveycodez/LFM3-1.7B-Web-ONNX", label: "LFM3 1.7B" }
+};
+const CLASSIFIER_ID = "Tamarillo/zeroshot-policy-guard-small";
+
+const DEFAULT_PROVIDERS = {
+  groq:       { name: "Groq (Cloud)",       baseUrl: "https://api.groq.com/openai/v1",       apiKey: "", model: "llama-3.3-70b-versatile", needsKey: true },
+  openrouter: { name: "OpenRouter (Cloud)", baseUrl: "https://openrouter.ai/api/v1",         apiKey: "", model: "meta-llama/llama-3.3-70b-instruct", needsKey: true },
+  ollama:     { name: "Ollama (Local)",     baseUrl: "http://localhost:11434/v1",            apiKey: "", model: "qwen3:4b", isOllama: true },
+  llamacpp:   { name: "llama.cpp (Local)",  baseUrl: "http://localhost:8080/v1",             apiKey: "", model: "default" }
+};
+
+const BUILTIN_TEMPLATES = [
+  { id: "meeting", name: "Meeting Notes", desc: "meetings, attendees, agenda, decisions, and action items", body: "# Meeting: \n**Date:** \n**Attendees:** \n\n## Agenda\n- \n\n## Discussion\n- \n\n## Decisions\n- \n\n## Action Items\n| Owner | Task | Due |\n| --- | --- | --- |\n|  |  |  |\n" },
+  { id: "study", name: "Study / Cornell Notes", desc: "lectures, studying, learning concepts, definitions, and summaries", body: "# Topic: \n\n## Key Concepts & Questions\n- \n\n## Detailed Notes\n- \n\n## Summary\n> \n" },
+  { id: "project", name: "Project Brief", desc: "project planning, goals, milestones, scope, and risks", body: "# Project: \n\n## Goal\n\n## Scope\n- In scope: \n- Out of scope: \n\n## Milestones\n- [ ] \n\n## Risks & Open Questions\n- \n" },
+  { id: "bug", name: "Bug / Issue Report", desc: "software bugs, errors, troubleshooting, steps to reproduce", body: "# Issue: \n\n## Summary\n\n## Steps to Reproduce\n1. \n2. \n\n## Expected vs Actual\n- **Expected:** \n- **Actual:** \n\n## Environment\n- \n" },
+  { id: "decision", name: "Decision Matrix", desc: "comparing options, pros and cons, choosing between alternatives", body: "# Decision: \n\n## Context\n\n## Options\n### Option A\n- **Pros:** \n- **Cons:** \n\n### Option B\n- **Pros:** \n- **Cons:** \n\n## Final Choice\n\n" },
+  { id: "journal", name: "Daily Log", desc: "daily reflection, personal tasks, ideas, and reminders", body: "# Daily Log\n\n## Highlights\n- \n\n## Tasks\n- [ ] \n\n## Ideas & Scratchpad\n- \n" }
+];
+
+/* ---------- Prompts (tightened & multi-mode) ---------- */
+const PROMPTS = {
+  pretty: "You turn raw notes into clean Markdown. Use headings, lists, code blocks, bold, and tables (when data is tabular) where the structure calls for it. Copy every word of the note exactly: never add, remove, reword, reorder, or correct anything. Keep the exact original language, spelling, and all accents or diacritics as written. Output only the formatted Markdown.",
+  polish: "You are a careful copy editor. Fix spelling, grammar, punctuation, and clarity while formatting the note in clean Markdown. Preserve the original language, tone, and meaning—never invent facts or remove key details. Output only the revised Markdown.",
+  summary: "Summarize the note concisely in Markdown using the same language as the note. Start with a 1-2 sentence overview, followed by key bullet points and action items (if any). Output only the summary.",
+  suggest: "Review the note in its original language and give 3-5 concise, practical suggestions: gaps to fill, structural improvements, or concrete next steps. Output only Markdown bullet points.",
+  diagram: "Convert the note into a single valid Mermaid diagram (prefer mindmap for concepts/topics, flowchart TD for processes, timeline for schedules, or pie/xychart-beta for numbers). Keep node labels concise and avoid unquoted parentheses or special characters inside labels. Output ONLY a single ```mermaid code block and nothing else.",
+  template: tpl => `Reorganize the user's note into this Markdown template structure, keeping the note's original language and all facts intact. Keep empty sections brief or omit unused placeholders cleanly. Output only the organized Markdown.\n\nTemplate:\n${tpl}`
+};
+
+/* ---------- State & Persistence ---------- */
+const loadJSON = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } };
+const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+let notes = loadJSON("pn_notes", null);
+if (!Array.isArray(notes) || !notes.length) {
+  let legacy = "";
+  try { legacy = localStorage.getItem("note") || ""; } catch {}
+  notes = [{ id: crypto.randomUUID?.() || String(Date.now()), body: legacy, updatedAt: Date.now() }];
+  saveJSON("pn_notes", notes);
+}
+let activeNoteId = loadJSON("pn_active_id", notes[0].id);
+if (!notes.some(n => n.id === activeNoteId)) activeNoteId = notes[0].id;
+
+let providers = loadJSON("pn_providers", structuredClone(DEFAULT_PROVIDERS));
+for (const [k, def] of Object.entries(DEFAULT_PROVIDERS)) {
+  providers[k] = { ...def, ...(providers[k] || {}) };
+}
+let customTemplates = loadJSON("pn_custom_templates", []);
+let selectedBackend = loadJSON("pn_backend", "auto");
+
+const getActiveNote = () => notes.find(n => n.id === activeNoteId) || notes[0];
+const deriveTitle = body => {
+  const line = (body || "").split("\n").find(l => l.trim());
+  return line ? line.replace(/^#+\s*/, "").trim().slice(0, 34) || "Untitled note" : "Untitled note";
+};
+
+function renderNoteSelect() {
+  $("noteSelect").innerHTML = "";
+  for (const n of notes) {
+    const opt = document.createElement("option");
+    opt.value = n.id;
+    opt.textContent = deriveTitle(n.body);
+    if (n.id === activeNoteId) opt.selected = true;
+    $("noteSelect").appendChild(opt);
+  }
+}
+
+function loadActiveNoteIntoUI() {
+  noteEl.value = getActiveNote().body || "";
+  renderNoteSelect();
+  $("undo").hidden = true;
+  if (viewMode !== "write") renderPreview();
+}
+
+noteEl.oninput = () => {
+  const n = getActiveNote();
+  n.body = noteEl.value;
+  n.updatedAt = Date.now();
+  saveJSON("pn_notes", notes);
+  renderNoteSelect();
+  $("undo").hidden = true;
+  if (viewMode === "split") schedulePreview();
+};
+
+$("noteSelect").onchange = () => {
+  activeNoteId = $("noteSelect").value;
+  saveJSON("pn_active_id", activeNoteId);
+  loadActiveNoteIntoUI();
+};
+
+$("newNote").onclick = () => {
+  const n = { id: crypto.randomUUID?.() || String(Date.now()), body: "", updatedAt: Date.now() };
+  notes.unshift(n);
+  activeNoteId = n.id;
+  saveJSON("pn_notes", notes);
+  saveJSON("pn_active_id", activeNoteId);
+  loadActiveNoteIntoUI();
+  noteEl.focus();
+};
+
+$("delNote").onclick = () => {
+  if (notes.length === 1) {
+    notes[0].body = "";
+    saveJSON("pn_notes", notes);
+    loadActiveNoteIntoUI();
+    return;
+  }
+  notes = notes.filter(n => n.id !== activeNoteId);
+  activeNoteId = notes[0].id;
+  saveJSON("pn_notes", notes);
+  saveJSON("pn_active_id", activeNoteId);
+  loadActiveNoteIntoUI();
+};
+
+function downloadText(filename, content, mime = "text/markdown;charset=utf-8") {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+$("exportMd").onclick = () => {
+  const title = deriveTitle(noteEl.value).replace(/[^\p{L}\p{N}_-]+/gu, "_").toLowerCase() || "note";
+  downloadText(`${title}.md`, noteEl.value);
+};
+
+/* ---------- Formatting Toolbar ---------- */
+$("toolbar").addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const s = noteEl.selectionStart, end = noteEl.selectionEnd, val = noteEl.value;
+  if (btn.dataset.wrap) {
+    const w = btn.dataset.wrap;
+    const sel = val.slice(s, end) || "text";
+    noteEl.setRangeText(`${w}${sel}${w}`, s, end, "select");
+  } else if (btn.dataset.line) {
+    const ls = val.lastIndexOf("\n", s - 1) + 1;
+    noteEl.setRangeText(btn.dataset.ins, ls, ls, "end");
+  } else if (btn.dataset.block) {
+    noteEl.setRangeText(btn.dataset.block, s, end, "end");
+  }
+  noteEl.focus();
+  noteEl.dispatchEvent(new Event("input"));
+});
+
+/* ---------- Lazy Preview + Mermaid Renderer ---------- */
+let viewMode = "write"; // "write" | "split" | "preview"
+let previewLibsPromise = null, previewTimer = null;
+
+async function getPreviewLibs() {
+  if (!previewLibsPromise) {
+    previewLibsPromise = (async () => {
+      const [{ marked }, { default: DOMPurify }, { default: mermaid }] = await Promise.all([
+        import(MARKED_CDN),
+        import(PURIFY_CDN),
+        import(MERMAID_CDN)
+      ]);
+      const isDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: isDark ? "dark" : "default" });
+      return { marked, DOMPurify, mermaid };
+    })();
+  }
+  return previewLibsPromise;
+}
+
+async function renderMarkdownInto(container, mdText) {
+  const { marked, DOMPurify, mermaid } = await getPreviewLibs();
+  const clean = DOMPurify.sanitize(marked.parse((mdText || "").replace(/^[\u200B-\u200F\uFEFF]/, "")));
+  container.innerHTML = clean || '<p class="muted">Nothing to preview yet.</p>';
+
+  const blocks = [...container.querySelectorAll("pre > code.language-mermaid")];
+  for (let i = 0; i < blocks.length; i++) {
+    const codeEl = blocks[i], preEl = codeEl.parentElement;
+    const def = codeEl.textContent.trim();
+    if (!def) continue;
+    try {
+      const { svg } = await mermaid.render(`mmd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${i}`, def);
+      const wrap = document.createElement("div");
+      wrap.className = "mmd-wrap";
+      wrap.innerHTML = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true, html: true }, ADD_TAGS: ["foreignObject"] });
+      const dl = document.createElement("button");
+      dl.className = "ghost sm mmd-dl";
+      dl.textContent = "Download SVG";
+      dl.onclick = () => downloadText(`diagram-${i + 1}.svg`, wrap.querySelector("svg")?.outerHTML || svg, "image/svg+xml");
+      wrap.appendChild(dl);
+      preEl.replaceWith(wrap);
+    } catch (err) {
+      const errEl = document.createElement("div");
+      errEl.className = "mmd-err";
+      errEl.textContent = `Mermaid syntax error: ${err?.message || err}`;
+      preEl.after(errEl);
+    }
+  }
+}
+
+function schedulePreview() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(renderPreview, 180);
+}
+
+async function renderPreview() {
+  try { await renderMarkdownInto(previewEl, noteEl.value); }
+  catch (e) { previewEl.textContent = `Preview error: ${e.message}`; }
+}
+
+function setViewMode(m) {
+  viewMode = m;
+  $("vWrite").classList.toggle("active", m === "write");
+  $("vSplit").classList.toggle("active", m === "split");
+  $("vPreview").classList.toggle("active", m === "preview");
+  noteEl.hidden = m === "preview";
+  previewEl.hidden = m === "write";
+  if (m !== "write") renderPreview();
+}
+$("vWrite").onclick = () => setViewMode("write");
+$("vSplit").onclick = () => setViewMode("split");
+$("vPreview").onclick = () => setViewMode("preview");
+
+/* ---------- Model & Provider Runtime ---------- */
+let classifierInstance = null, classifierPromise = null;
+let activeGen = null;
+const genLoadPromises = new Map();
+let tfPromise = null;
+
+let runs = [], prev = "", final = "", reviewMode = "pretty", showAllFlags = false;
+let abortController = null, lastAiRaw = "";
+
+const checkAborted = s => { if (s?.aborted) throw new DOMException("Cancelled.", "AbortError"); };
+const getTF = () => tfPromise || (tfPromise = import(TF));
+
+function renderBackendSelect() {
+  const sel = $("backend");
+  sel.innerHTML = "";
+  const grpLocal = document.createElement("optgroup");
+  grpLocal.label = "In-Browser WebGPU";
+  for (const [val, label] of [
+    ["auto", "Auto (WebGPU Router)"],
+    ["qwen2b", "Qwen3.5 2B (WebGPU)"],
+    ["qwen08b", "Qwen3.5 0.8B (WebGPU)"],
+    ["lfm3", "LFM3 1.7B (WebGPU)"]
+  ]) {
+    const o = document.createElement("option");
+    o.value = val; o.textContent = label;
+    grpLocal.appendChild(o);
+  }
+  sel.appendChild(grpLocal);
+
+  const grpExt = document.createElement("optgroup");
+  grpExt.label = "External / Local Servers";
+  for (const [k, p] of Object.entries(providers)) {
+    const o = document.createElement("option");
+    o.value = `ext:${k}`;
+    const ready = !p.needsKey || !!p.apiKey;
+    o.textContent = `${p.name}: ${p.model || "unset"}${ready ? "" : " (needs key)"}`;
+    grpExt.appendChild(o);
+  }
+  sel.appendChild(grpExt);
+  if ([...sel.options].some(o => o.value === selectedBackend)) sel.value = selectedBackend;
+  else { sel.value = "auto"; selectedBackend = "auto"; }
+}
+$("backend").onchange = () => {
+  selectedBackend = $("backend").value;
+  saveJSON("pn_backend", selectedBackend);
+};
+
+function makeProgress(prefix) {
+  const files = {};
+  return p => {
+    if (p.status === "progress" && p.total) {
+      files[p.file] = [p.loaded, p.total];
+      let l = 0, t = 0;
+      for (const [a, b] of Object.values(files)) { l += a; t += b; }
+      statusEl.textContent = `${prefix} ${Math.round(100 * l / t)}%`;
+    } else if (p.status === "done") statusEl.textContent = `${prefix} ready…`;
+  };
+}
+
+async function loadClassifier() {
+  if (classifierInstance) return classifierInstance;
+  if (classifierPromise) return classifierPromise;
+  classifierPromise = (async () => {
+    statusEl.textContent = "Loading decision model…";
+    const T = await getTF();
+    const clf = await T.pipeline("zero-shot-classification", CLASSIFIER_ID, {
+      dtype: "q8",
+      progress_callback: makeProgress("Downloading decision model")
+    });
+    classifierInstance = clf;
+    classifierPromise = null;
+    return clf;
+  })().catch(e => { classifierPromise = null; throw e; });
+  return classifierPromise;
+}
+
+async function getWebGPUInfo() {
+  if (!navigator.gpu) throw new Error("WebGPU isn't available in this browser (use an external provider in ⚙ Providers).");
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error("No WebGPU adapter found.");
+  return { hasF16: adapter.features.has("shader-f16") };
+}
+
+async function loadGen(key, signal) {
+  if (activeGen?.key === key) return activeGen.fn;
+  if (genLoadPromises.has(key)) return genLoadPromises.get(key);
+
+  const task = (async () => {
+    const { hasF16 } = await getWebGPUInfo();
+    checkAborted(signal);
+    navigator.storage?.persist?.();
+
+    if (activeGen && activeGen.key !== key) {
+      statusEl.textContent = `Unloading ${WEBGPU_MODELS[activeGen.key].label}…`;
+      try { await activeGen.dispose(); } catch {}
+      activeGen = null;
+      checkAborted(signal);
+    }
+
+    statusEl.textContent = "Loading model library…";
+    const T = await getTF(), M = WEBGPU_MODELS[key];
+    const dtypes = hasF16 ? ["q4f16", "q4"] : ["q4", "q4f16"];
+    let entry;
+
+    if (!M.qwen) {
+      let g;
+      for (let i = 0; i < dtypes.length; i++) {
+        try {
+          g = await T.pipeline("text-generation", M.id, {
+            dtype: dtypes[i], device: "webgpu", progress_callback: makeProgress(`Downloading ${M.label}`)
+          });
+          break;
+        } catch (e) { if (i === dtypes.length - 1) throw e; }
+      }
+      entry = {
+        key,
+        dispose: () => g.dispose(),
+        fn: async (system, user, n) => (await g([{ role: "system", content: system }, { role: "user", content: user }],
+          { max_new_tokens: n, do_sample: false, tokenizer_encode_kwargs: { enable_thinking: false } }))[0].generated_text.at(-1).content
+      };
+    } else {
+      const tok = await T.AutoTokenizer.from_pretrained(M.id);
+      let model;
+      for (let i = 0; i < dtypes.length; i++) {
+        try {
+          model = await T.Qwen3_5ForCausalLM.from_pretrained(M.id, {
+            device: "webgpu", dtype: { embed_tokens: dtypes[i], decoder_model_merged: dtypes[i] },
+            progress_callback: makeProgress(`Downloading ${M.label}`)
+          });
+          break;
+        } catch (e) { if (i === dtypes.length - 1) throw e; }
+      }
+      entry = {
+        key,
+        dispose: () => model.dispose(),
+        fn: async (system, user, n) => {
+          const inp = tok.apply_chat_template([{ role: "system", content: system }, { role: "user", content: user }],
+            { add_generation_prompt: true, return_dict: true, enable_thinking: false });
+          const out = await model.generate({ ...inp, max_new_tokens: n, do_sample: false });
+          return tok.batch_decode(out.slice(null, [inp.input_ids.dims.at(-1), null]), { skip_special_tokens: true })[0]
+            .replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
+        }
+      };
+    }
+    activeGen = entry;
+    genLoadPromises.delete(key);
+    return entry.fn;
+  })().catch(e => { genLoadPromises.delete(key); throw e; });
+
+  genLoadPromises.set(key, task);
+  return task;
+}
+
+/* ---------- Lean Unicode-Assisted System-1 Router ---------- */
+async function routeModel(text, signal) {
+  const sample = text.slice(0, 1200);
+  let supportsLFM3;
+
+  // Fast, zero-cost script/diacritic checks before NLI
+  if (/[ăășțĂȘȚ]|\p{Script=Greek}|\p{Script=Hebrew}|\p{Script=Bengali}/u.test(sample)) {
+    supportsLFM3 = false;
+  } else if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Arabic}\p{Script=Thai}\p{Script=Devanagari}]/u.test(sample)) {
+    supportsLFM3 = true;
+  }
+
+  const clf = await loadClassifier();
+  checkAborted(signal);
+  statusEl.textContent = "Routing note…";
+
+  if (supportsLFM3 === undefined) {
+    const langLabels = [
+      "written in English, Spanish, French, German, Italian, Portuguese, Polish, or Russian",
+      "written in Vietnamese or Indonesian",
+      "written in Romanian, Turkish, Dutch, Ukrainian, Swedish, Czech, Hungarian, or another language"
+    ];
+    const langRes = await clf(sample, langLabels, { hypothesis_template: "This note is {}." });
+    checkAborted(signal);
+    supportsLFM3 = langRes.labels[0] !== langLabels[2] && langRes.scores[0] >= 0.58;
+  }
+
+  const taskLabels = [
+    "code, technical syntax, or structured tabular data",
+    "multi-paragraph prose, detailed notes, or mixed topics",
+    "a brief list, short reminder, or quick memo"
+  ];
+  const res = await clf(sample, taskLabels, { hypothesis_template: "This note is {}." });
+  checkAborted(signal);
+  const top = res.labels[0];
+  const hasCodeOrTable = /```|\|.+\|/.test(text);
+
+  if (top === taskLabels[0] && (text.length >= 140 || hasCodeOrTable)) return "qwen2b";
+  if (top === taskLabels[1] || text.length > 1600) return supportsLFM3 ? "lfm3" : "qwen2b";
+  return "qwen08b";
+}
+
+/* ---------- Unified Execution (WebGPU + External APIs) ---------- */
+async function callOpenAICompat(p, system, user, maxTokens, signal) {
+  if (p.needsKey && !p.apiKey) throw new Error(`Add your ${p.name} API key in ⚙ Providers.`);
+  if (!p.model?.trim()) throw new Error(`Set a model ID for ${p.name} in ⚙ Providers.`);
+  const headers = { "Content-Type": "application/json" };
+  if (p.apiKey) headers["Authorization"] = `Bearer ${p.apiKey}`;
+  if (p.baseUrl.includes("openrouter.ai")) {
+    headers["HTTP-Referer"] = location.origin === "null" ? "https://pretty-notes.local" : location.origin;
+    headers["X-Title"] = "Pretty notes";
+  }
+  const body = {
+    model: p.model.trim(),
+    messages: [{ role: "system", content: system }, { role: "user", content: user }],
+    temperature: 0.1,
+    max_tokens: maxTokens
+  };
+  if (p.isOllama) body.reasoning_effort = "none";
+
+  const res = await fetch(`${p.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
+    method: "POST", headers, body: JSON.stringify(body), signal
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    throw new Error(`${p.name} HTTP ${res.status}${txt ? `: ${txt.slice(0, 140)}` : ""}`);
+  }
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+  return (data.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
+}
+
+async function resolveRunner(text, signal) {
+  if (selectedBackend.startsWith("ext:")) {
+    const p = providers[selectedBackend.slice(4)];
+    return {
+      isExternal: true,
+      label: `${p.name} (${p.model})`,
+      run: (sys, usr, maxTok) => callOpenAICompat(p, sys, usr, maxTok, signal)
+    };
+  }
+  let key = selectedBackend;
+  if (key === "auto") {
+    key = await routeModel(text, signal);
+    statusEl.textContent = `Auto selected ${WEBGPU_MODELS[key].label}…`;
+  }
+  const fn = await loadGen(key, signal);
+  return {
+    isExternal: false,
+    label: WEBGPU_MODELS[key].label,
+    run: (sys, usr, maxTok) => fn(sys, usr, maxTok)
+  };
+}
+
+function chunk(text, target = 1000, hard = 2200) {
+  const out = []; let cur = [], len = 0;
+  for (const l of text.split("\n")) {
+    cur.push(l); len += l.length + 1;
+    if ((len > target && !l.trim()) || len > hard) { out.push(cur.join("\n")); cur = []; len = 0; }
+  }
+  if (cur.length) out.push(cur.join("\n"));
+  return out.filter(c => c.trim());
+}
+
+function mode(reviewing) {
+  $("workspace").hidden = reviewing; $("toolbar").hidden = reviewing; $("review").hidden = !reviewing;
+  $("backend").hidden = reviewing;
+  for (const id of ["pretty", "polish", "summarize", "suggest", "diagram"]) $(id).hidden = reviewing;
+  $("accept").hidden = !reviewing; $("discard").hidden = !reviewing; $("cancel").hidden = true;
+  if (reviewing) { $("undo").hidden = true; $("aiPanel").hidden = true; }
+}
+
+function setBusy(busy) {
+  for (const id of ["pretty", "polish", "summarize", "suggest", "diagram", "backend"]) $(id).disabled = busy;
+  $("cancel").hidden = !busy;
+}
+
+$("cancel").onclick = () => {
+  if (abortController) { abortController.abort(); statusEl.textContent = "Cancelling…"; }
+};
+
+async function runAction(action, extraTemplate = null) {
+  const text = noteEl.value;
+  if (!text.trim()) return;
+  setBusy(true);
+  abortController = new AbortController();
+  const { signal } = abortController;
+
+  try {
+    const runner = await resolveRunner(text, signal);
+    checkAborted(signal);
+
+    if (action === "pretty" || action === "polish" || action === "template") {
+      reviewMode = action;
+      const sys = action === "template" ? PROMPTS.template(extraTemplate) : PROMPTS[action];
+      const cs = action === "template" ? [text] : chunk(text, runner.isExternal ? 4500 : 1000, runner.isExternal ? 7000 : 2200);
+      runs = []; showAllFlags = false;
+      for (let i = 0; i < cs.length; i++) {
+        checkAborted(signal);
+        statusEl.textContent = `[${runner.label}] ${action === "pretty" ? "Formatting" : action === "polish" ? "Polishing" : "Organizing"} part ${i + 1} of ${cs.length}…`;
+        const budget = Math.min(4096, Math.max(768, cs[i].length + 512));
+        const out = await runner.run(sys, cs[i], budget);
+        checkAborted(signal);
+        runs.push({ orig: cs[i], out, choices: {}, defaultChoice: action === "pretty" ? "orig" : "model" });
+      }
+      statusEl.textContent = ""; prev = text; show();
+    } else {
+      statusEl.textContent = `[${runner.label}] Working…`;
+      const input = text.length > 10000 && !runner.isExternal ? text.slice(0, 6000) : text;
+      const out = await runner.run(PROMPTS[action], input, action === "diagram" ? 1400 : 1024);
+      checkAborted(signal);
+      lastAiRaw = out.trim();
+      $("aiTitle").textContent = action === "summary" ? "Summary" : action === "suggest" ? "Suggestions" : "Diagram / Mind Map";
+      $("aiPanel").hidden = false;
+      await renderMarkdownInto($("aiBody"), lastAiRaw);
+      statusEl.textContent = "";
+    }
+  } catch (e) {
+    statusEl.textContent = e.name === "AbortError" ? "Cancelled." : e.message;
+  } finally {
+    setBusy(false); abortController = null;
+  }
+}
+
+for (const id of ["pretty", "polish", "summarize", "suggest", "diagram"]) {
+  $(id).onclick = () => runAction($(id).dataset.action);
+}
+
+$("aiClose").onclick = () => { $("aiPanel").hidden = true; };
+$("aiCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(lastAiRaw); statusEl.textContent = "Copied AI output."; } catch {}
+};
+$("aiInsert").onclick = () => {
+  if (!lastAiRaw) return;
+  const sep = noteEl.value.trim() ? "\n\n" : "";
+  noteEl.value = noteEl.value.replace(/\s+$/, "") + sep + lastAiRaw + "\n";
+  noteEl.dispatchEvent(new Event("input"));
+  statusEl.textContent = "Appended to note.";
+};
+
+/* ---------- Word-fidelity check & repair ---------- */
+const mask = s => s.replace(/^([ \t]*```)([\w+#.-]+)/gm, (_, a, b) => a + " ".repeat(b.length));
+const stripAccentsQuotes = s => s.normalize("NFD").replace(/\p{M}|['’]/gu, "");
+const words = s => [...mask(s).matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)].map(m => ({
+  k: stripAccentsQuotes(m[0]).toLowerCase(), t: m[0], s: m.index, e: m.index + m[0].length
+}));
+
+function align(a, b) {
+  const n = a.length, m = b.length, w = m + 1, d = new Uint16Array((n + 1) * w);
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    d[i * w + j] = a[i].k === b[j].k ? d[(i + 1) * w + j + 1] + 1 : Math.max(d[(i + 1) * w + j], d[i * w + j + 1]);
+  const r = []; let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i].k === b[j].k) { r.push([i, j]); i++; j++; }
+    else if (d[(i + 1) * w + j] >= d[i * w + j + 1]) i++; else j++;
+  }
+  return r;
+}
+
+function preserveCaseFromModel(orig, mod) {
+  if (mod === mod.toLocaleLowerCase() && mod !== mod.toLocaleUpperCase()) return orig.toLocaleLowerCase();
+  if (mod === mod.toLocaleUpperCase() && mod !== mod.toLocaleLowerCase()) return orig.toLocaleUpperCase();
+  const mc = [...mod];
+  if (mc.length > 1 && mc[0] === mc[0].toLocaleUpperCase() && mc.slice(1).join("") === mc.slice(1).join("").toLocaleLowerCase()) {
+    const oc = [...orig];
+    return oc[0].toLocaleUpperCase() + oc.slice(1).join("").toLocaleLowerCase();
+  }
+  return orig;
+}
+
+function repair(run, runIdx, keepCase) {
+  let out = run.out.trim().replace(/^```(?:markdown|md)?\n([\s\S]*)\n```$/, "$1");
+  const orig = run.orig, choices = run.choices || (run.choices = {}), defChoice = run.defaultChoice || "orig";
+  const A = words(orig), B = words(out), M = align(A, B);
+
+  if (reviewMode === "template" && (!A.length || M.length / A.length < 0.35 || M.length / B.length < 0.35)) {
+    return { parts: [{ t: out, k: "mod" }], flags: [], cases: 0, fallback: false, restructured: true };
+  }
+  const minRatio = reviewMode === "polish" ? 0.35 : 0.6;
+  if (!A.length || M.length / A.length < minRatio || M.length / B.length < minRatio) {
+    return { parts: [{ t: orig }], flags: [], cases: 0, fallback: true };
+  }
+
+  const edits = [], flags = []; let cases = 0, pi = -1, pj = -1, flagIdx = 0;
+  for (const [i, j] of [...M, [A.length, B.length]]) {
+    const ow = A.slice(pi + 1, i), mw = B.slice(pj + 1, j);
+    if (ow.length || mw.length) {
+      const fIdx = flagIdx++;
+      const choice = choices[fIdx] || defChoice;
+      const type = !mw.length ? "removed" : !ow.length ? "added" : "changed";
+
+      const wasStr = ow.map(w => w.t).join(" "), nowStr = mw.map(w => w.t).join(" ");
+      flags.push({
+        runIdx, flagIdx: fIdx, was: wasStr, now: nowStr, type, choice,
+        origCtx: `${A.slice(Math.max(0, pi - 4), pi + 1).map(w => w.t).join(" ")} [${wasStr || "∅"}] ${A.slice(i, Math.min(A.length, i + 5)).map(w => w.t).join(" ")}`.trim(),
+        modCtx:  `${B.slice(Math.max(0, pj - 4), pj + 1).map(w => w.t).join(" ")} [${nowStr || "∅"}] ${B.slice(j, Math.min(B.length, j + 5)).map(w => w.t).join(" ")}`.trim()
+      });
+
+      const src = ow.length ? orig.slice(ow[0].s, ow.at(-1).e) : "";
+      if (choice === "orig") {
+        if (mw.length) edits.push({ s: mw[0].s, e: mw.at(-1).e, t: src.replace(/\s*\n\s*/g, " "), k: ow.length ? "fix" : "del" });
+        else {
+          const at = pj >= 0 ? B[pj].e : (B[j] ? B[j].s : out.length);
+          const nl = /\n/.test(orig.slice(pi >= 0 ? A[pi].e : 0, ow[0].s));
+          edits.push({ s: at, e: at, t: pj >= 0 ? (nl ? "\n" : " ") + src : src + "\n", k: "fix" });
+        }
+      } else if (mw.length) {
+        edits.push({ s: mw[0].s, e: mw.at(-1).e, t: out.slice(mw[0].s, mw.at(-1).e), k: "mod" });
+      }
+    }
+    if (i < A.length) {
+      const origRaw = A[i].t, modRaw = B[j].t;
+      const hasPureCaseDiff = stripAccentsQuotes(origRaw) !== stripAccentsQuotes(modRaw);
+      const hasAccentOrQuoteDiff = origRaw.toLowerCase() !== modRaw.toLowerCase();
+      if (hasPureCaseDiff) cases++;
+      if (keepCase && (hasPureCaseDiff || hasAccentOrQuoteDiff)) edits.push({ s: B[j].s, e: B[j].e, t: origRaw, k: "case" });
+      else if (!keepCase && hasAccentOrQuoteDiff && reviewMode === "pretty") {
+        const restored = preserveCaseFromModel(origRaw, modRaw);
+        if (restored !== modRaw) edits.push({ s: B[j].s, e: B[j].e, t: restored, k: "case" });
+      }
+    }
+    pi = i; pj = j;
+  }
+  edits.sort((x, y) => x.s - y.s);
+  const parts = []; let pos = 0;
+  for (const e of edits) {
+    if (e.s > pos) parts.push({ t: out.slice(pos, e.s) });
+    if (e.k === "del") parts.push({ t: out.slice(e.s, e.e), k: "del" });
+    else if (e.k === "mod") parts.push({ t: e.t, k: "mod" });
+    else parts.push({ t: e.t, k: e.k === "fix" ? "fix" : undefined });
+    pos = e.e;
+  }
+  parts.push({ t: out.slice(pos) });
+  return { parts, flags, cases, fallback: false };
+}
+
+function buildFinal(parts) {
+  let out = "", pendingTrimLeft = false, hadDel = false;
+  for (const p of parts) {
+    if (p.k === "del") {
+      hadDel = true;
+      if (!out || /\n$/.test(out)) pendingTrimLeft = true;
+      continue;
+    }
+    let t = p.t;
+    if (!t) continue;
+    if (hadDel) {
+      if (pendingTrimLeft) { t = t.replace(/^[ \t]+/, ""); pendingTrimLeft = false; }
+      else if (/[ \t]$/.test(out) && /^[ \t\n.,;:!?]/.test(t)) out = out.replace(/[ \t]+$/, "");
+      hadDel = false;
+    }
+    out += t;
+  }
+  if (hadDel) out = out.replace(/[ \t]+$/, "");
+  return out;
+}
+
+$("autoclean").onclick = async () => {
+  const btn = $("autoclean"), cancelBtn = $("cancel");
+  btn.disabled = true; cancelBtn.hidden = false;
+  abortController = new AbortController();
+  const { signal } = abortController;
+
+  try {
+    const clf = await loadClassifier();
+    checkAborted(signal);
+    const keep = $("keepcase").checked;
+    const allFlags = runs.map((r, idx) => repair(r, idx, keep)).flatMap(r => r.flags);
+    if (!allFlags.length) { statusEl.textContent = "No flags to clean up."; return; }
+
+    const labels = [
+      "a harmless formatting artifact or obvious spelling typo",
+      "a changed, added, or missing word that alters the note"
+    ];
+    for (let i = 0; i < allFlags.length; i++) {
+      checkAborted(signal);
+      const f = allFlags[i];
+      statusEl.textContent = `Auto cleanup: ${i + 1} / ${allFlags.length}…`;
+      const premise = `Original snippet: "${f.origCtx}" -> Edited snippet: "${f.modCtx}"`;
+      const out = await clf(premise, labels, { hypothesis_template: "This edit is {}." });
+      runs[f.runIdx].choices[f.flagIdx] = out.labels[0] === labels[0] ? "model" : "orig";
+    }
+    statusEl.textContent = "Auto cleanup complete.";
+    show();
+  } catch (e) {
+    statusEl.textContent = e.name === "AbortError" ? "Auto cleanup cancelled." : e.message;
+  } finally {
+    cancelBtn.hidden = true; btn.disabled = false; abortController = null;
+  }
+};
+
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+function show() {
+  const keep = $("keepcase").checked;
+  const res = runs.map((r, idx) => repair(r, idx, keep));
+  final = res.map(r => buildFinal(r.parts)).join("\n\n");
+  $("diff").innerHTML = res.map(r => r.parts.map(p =>
+    p.k === "fix" ? `<ins>${esc(p.t)}</ins>`
+    : p.k === "mod" ? `<ins class="mod">${esc(p.t)}</ins>`
+    : p.k === "del" ? `<del>${esc(p.t)}</del>`
+    : esc(p.t)).join("")).join("\n\n");
+
+  const f = res.flatMap(r => r.flags), cases = res.reduce((n, r) => n + r.cases, 0), fb = res.filter(r => r.fallback).length;
+  const keptModel = f.filter(x => x.choice === "model").length;
+  const rest = res.some(r => r.restructured);
+  $("sum").textContent = [
+    rest ? "Note reorganized into template (review before accepting)"
+      : f.length ? `${f.length} word diff${f.length > 1 ? "s" : ""} (${f.length - keptModel} restored, ${keptModel} model kept)`
+      : "All words & accents preserved",
+    cases ? `${cases} capitalisation change${cases > 1 ? "s" : ""} ${keep ? "reverted" : "kept"}` : "",
+    fb ? `${fb} part${fb > 1 ? "s" : ""} left unformatted` : ""
+  ].filter(Boolean).join(" · ");
+
+  $("autoclean").hidden = f.length === 0;
+  const visible = showAllFlags ? f : f.slice(0, 60);
+  let html = visible.map(x => {
+    const desc = x.type === "changed" ? `“${esc(x.was)}” → “${esc(x.now)}”`
+      : x.type === "removed" ? `“${esc(x.was)}” dropped` : `“${esc(x.now)}” added`;
+    const state = x.choice === "orig" ? "restored original" : "kept model";
+    return `<li>${desc} (<em>${state}</em>) <button class="ghost flag-btn" data-run="${x.runIdx}" data-flag="${x.flagIdx}">${x.choice === "orig" ? "Keep model" : "Restore original"}</button></li>`;
+  }).join("");
+  if (f.length > 60 && !showAllFlags) html += `<li><button id="showallflags" class="ghost sm">Show all ${f.length} diffs</button></li>`;
+  $("flags").innerHTML = html;
+
+  $("flags").querySelectorAll(".flag-btn").forEach(b => {
+    b.onclick = () => {
+      const r = Number(b.dataset.run), fl = Number(b.dataset.flag);
+      const cur = runs[r].choices[fl] || runs[r].defaultChoice || "orig";
+      runs[r].choices[fl] = cur === "model" ? "orig" : "model";
+      show();
+    };
+  });
+  const sab = $("showallflags");
+  if (sab) sab.onclick = () => { showAllFlags = true; show(); };
+  mode(true);
+}
+
+$("keepcase").onchange = show;
+$("accept").onclick = () => {
+  noteEl.value = final;
+  noteEl.dispatchEvent(new Event("input"));
+  mode(false);
+  $("undo").hidden = false;
+  if (viewMode !== "write") renderPreview();
+};
+$("discard").onclick = () => mode(false);
+$("undo").onclick = () => {
+  noteEl.value = prev;
+  noteEl.dispatchEvent(new Event("input"));
+  $("undo").hidden = true;
+};
+
+/* ---------- Settings Dialog (External / Local Providers) ---------- */
+function renderProviderCards() {
+  const box = $("providerCards");
+  box.innerHTML = "";
+  for (const [key, p] of Object.entries(providers)) {
+    const card = document.createElement("div");
+    card.className = "card grid";
+    card.innerHTML = `
+      <h4><span>${esc(p.name)}</span><button class="ghost sm use-btn">Use in Footer</button></h4>
+      <div class="row">
+        <input type="url" class="p-url" value="${esc(p.baseUrl)}" placeholder="Base URL (/v1)" style="flex:1;min-width:180px">
+        <input type="password" class="p-key" value="${esc(p.apiKey || "")}" placeholder="${p.needsKey ? "API Key" : "API Key (optional)"}" style="flex:1;min-width:140px">
+      </div>
+      <div class="row">
+        <input type="text" class="p-model" list="dl-${key}" value="${esc(p.model)}" placeholder="Model ID" style="flex:1;min-width:180px">
+        <datalist id="dl-${key}"></datalist>
+        <button class="ghost sm fetch-btn">Fetch Models</button>
+      </div>
+      <div class="muted p-msg"></div>
+    `;
+    const saveFields = () => {
+      p.baseUrl = card.querySelector(".p-url").value.trim();
+      p.apiKey = card.querySelector(".p-key").value.trim();
+      p.model = card.querySelector(".p-model").value.trim();
+      saveJSON("pn_providers", providers);
+      renderBackendSelect();
+    };
+    card.querySelectorAll("input").forEach(inp => inp.onchange = saveFields);
+    card.querySelector(".use-btn").onclick = () => {
+      saveFields();
+      selectedBackend = `ext:${key}`;
+      saveJSON("pn_backend", selectedBackend);
+      renderBackendSelect();
+      $("settingsDlg").close();
+    };
+    card.querySelector(".fetch-btn").onclick = async () => {
+      saveFields();
+      const msg = card.querySelector(".p-msg");
+      msg.textContent = "Fetching models…";
+      try {
+        const headers = p.apiKey ? { Authorization: `Bearer ${p.apiKey}` } : {};
+        const r = await fetch(`${p.baseUrl.replace(/\/+$/, "")}/models`, { headers });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data = await r.json();
+        const ids = (data.data || data.models || []).map(m => m.id || m.name).filter(Boolean).slice(0, 80);
+        const dl = card.querySelector(`#dl-${key}`);
+        dl.innerHTML = ids.map(id => `<option value="${esc(id)}">`).join("");
+        if (ids.length && !ids.includes(p.model)) {
+          p.model = ids[0];
+          card.querySelector(".p-model").value = ids[0];
+          saveFields();
+        }
+        msg.textContent = `Loaded ${ids.length} model(s). Pick from the Model ID field.`;
+      } catch (err) {
+        msg.textContent = `Failed: ${err.message}${p.isOllama ? ' (check OLLAMA_ORIGINS="*")' : ""}`;
+      }
+    };
+    box.appendChild(card);
+  }
+}
+
+$("openSettings").onclick = () => { renderProviderCards(); $("settingsDlg").showModal(); };
+$("closeSettings").onclick = () => $("settingsDlg").close();
+
+/* ---------- Templates Dialog + AI Suggestion ---------- */
+let recommendedIds = new Map(); // id -> score
+
+function renderTemplatesList() {
+  const all = [...BUILTIN_TEMPLATES, ...customTemplates];
+  all.sort((a, b) => (recommendedIds.get(b.id) || 0) - (recommendedIds.get(a.id) || 0));
+  const list = $("tplList");
+  list.innerHTML = "";
+  for (const t of all) {
+    const score = recommendedIds.get(t.id);
+    const el = document.createElement("div");
+    el.className = `tpl-item${score >= 0.2 ? " rec" : ""}`;
+    el.innerHTML = `
+      <div class="row" style="justify-content:space-between">
+        <strong>${esc(t.name)} ${score >= 0.2 ? `<span class="badge">${Math.round(score * 100)}% match</span>` : ""}</strong>
+        <div class="row">
+          <button class="ghost sm tpl-insert">Insert Empty</button>
+          <button class="sm tpl-org">AI Organize Note</button>
+          ${t.custom ? `<button class="ghost sm tpl-del">Delete</button>` : ""}
+        </div>
+      </div>
+      <div class="muted">${esc(t.desc || "Custom template")}</div>
+    `;
+    el.querySelector(".tpl-insert").onclick = () => {
+      if (noteEl.value.trim()) {
+        const n = { id: crypto.randomUUID?.() || String(Date.now()), body: t.body, updatedAt: Date.now() };
+        notes.unshift(n); activeNoteId = n.id; saveJSON("pn_notes", notes); saveJSON("pn_active_id", activeNoteId);
+        loadActiveNoteIntoUI();
+      } else {
+        noteEl.value = t.body; noteEl.dispatchEvent(new Event("input"));
+      }
+      $("templatesDlg").close();
+    };
+    el.querySelector(".tpl-org").onclick = () => {
+      $("templatesDlg").close();
+      runAction("template", t.body);
+    };
+    const delBtn = el.querySelector(".tpl-del");
+    if (delBtn) delBtn.onclick = () => {
+      customTemplates = customTemplates.filter(x => x.id !== t.id);
+      saveJSON("pn_custom_templates", customTemplates);
+      renderTemplatesList();
+    };
+    list.appendChild(el);
+  }
+}
+
+$("openTemplates").onclick = () => { $("tplStatus").textContent = ""; renderTemplatesList(); $("templatesDlg").showModal(); };
+$("closeTemplates").onclick = () => $("templatesDlg").close();
+
+$("saveTplBtn").onclick = () => {
+  const body = noteEl.value.trim();
+  if (!body) return;
+  const name = prompt("Template name:", deriveTitle(body));
+  if (!name) return;
+  customTemplates.unshift({ id: `c-${Date.now()}`, name: name.trim(), desc: "Saved custom template", body, custom: true });
+  saveJSON("pn_custom_templates", customTemplates);
+  renderTemplatesList();
+};
+
+$("suggestTplBtn").onclick = async () => {
+  const text = noteEl.value.trim();
+  if (!text) { $("tplStatus").textContent = "Write some note text first so AI can match a template."; return; }
+  const btn = $("suggestTplBtn");
+  btn.disabled = true;
+  $("tplStatus").textContent = "Matching note against templates…";
+  try {
+    const clf = await loadClassifier();
+    const all = [...BUILTIN_TEMPLATES, ...customTemplates];
+    const labels = all.map(t => t.desc || t.name);
+    const out = await clf(text.slice(0, 1200), labels, { hypothesis_template: "This note is about {}." });
+    recommendedIds = new Map();
+    out.labels.forEach((lbl, idx) => {
+      const match = all.find(t => (t.desc || t.name) === lbl);
+      if (match) recommendedIds.set(match.id, out.scores[idx]);
+    });
+    $("tplStatus").textContent = "Top matching templates moved to the top.";
+    renderTemplatesList();
+  } catch (e) {
+    $("tplStatus").textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+/* ---------- Init ---------- */
+renderBackendSelect();
+loadActiveNoteIntoUI();
+</script>
+</body>
+</html>
