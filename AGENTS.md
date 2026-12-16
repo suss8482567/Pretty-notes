@@ -1,9 +1,5 @@
 # AGENTS.md
 
-## Skills for this project
-
-Do not load or use any account-level (global) skills in this project. For this repo, use only the project skills in .agents/skills.
-
 ## Project Overview
 
 **Pretty notes** is a local-first Markdown notes workspace and multi-app launcher built with vanilla HTML, CSS, and ES modules on top of Vite. It combines a clean editorial writing surface with in-browser WebGPU AI models, external OpenAI-compatible AI providers, word-fidelity LCS diff review, interactive Markdown tables, live Mermaid diagrams, and customizable reading typography.
