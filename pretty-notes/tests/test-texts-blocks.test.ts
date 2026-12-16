@@ -76,4 +76,18 @@ test("TEST_TEXT_PRESETS cover all four requested modes accurately", () => {
   assert.match(fmtAll.body, /^- \[[ x]\] /m);
   assert.match(fmtAll.body, /^\| .+ \|$/m);
   assert.match(fmtAll.body, /```mermaid/);
+
+  // Unformatted and formatted presets must represent the same underlying information.
+  for (const term of ["onboarding friction", "sixty-five", "english", "french", "spanish", "tabular"]) {
+    assert.ok(
+      unfText.body.toLowerCase().includes(term.replace("-", " ")) || unfText.body.toLowerCase().includes(term),
+      `unformatted-text missing "${term}"`
+    );
+    assert.ok(fmtText.body.toLowerCase().includes(term), `formatted-text missing "${term}"`);
+  }
+
+  for (const term of ["maya", "liam", "sora", "420ms", "85mb", "qwen3", "llama", "610ms", "sanitizeSvg", "45"]) {
+    assert.ok(unfAll.body.toLowerCase().includes(term.toLowerCase()), `unformatted-all missing "${term}"`);
+    assert.ok(fmtAll.body.toLowerCase().includes(term.toLowerCase()), `formatted-all missing "${term}"`);
+  }
 });

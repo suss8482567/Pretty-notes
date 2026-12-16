@@ -29,8 +29,8 @@ export const SVG_ICONS = {
   mindmap: `<svg ${attrs}><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M9.7 10.3 6.6 7.4"/><path d="M14.3 10.3 17.4 7.4"/><path d="M9.7 13.7 6.6 16.6"/><path d="M14.3 13.7 17.4 16.6"/></svg>`,
   chart: `<svg ${attrs}><circle cx="12" cy="12" r="9"/><path d="M12 3v9l7.5 4.5"/></svg>`,
   settings: `<svg ${attrs}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
-  sparkles: `<svg ${attrs}><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>`,
-  wand: `<svg ${attrs}><path d="m15 4 5 5L8 21l-5-5Z"/><path d="m12 7 5 5"/><path d="M5 3v4"/><path d="M3 5h4"/><path d="M19 15v4"/><path d="M17 17h4"/></svg>`,
+  sparkles: `<svg ${attrs}><path d="m14 4 6 6L9 21H3v-6L14 4Z"/><path d="m11.5 6.5 6 6"/><path d="M19 19h2"/><path d="M16 19h.01"/></svg>`,
+  wand: `<svg ${attrs}><path d="m15 4 5 5L8 21l-5-5Z"/><path d="m12 7 5 5"/></svg>`,
   summary: `<svg ${attrs}><path d="M4 6h16"/><path d="M4 11h12"/><path d="M4 16h8"/></svg>`,
   lightbulb: `<svg ${attrs}><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z"/></svg>`,
   cpu: `<svg ${attrs}><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 2v4"/><path d="M15 2v4"/><path d="M9 18v4"/><path d="M15 18v4"/><path d="M2 9h4"/><path d="M2 15h4"/><path d="M18 9h4"/><path d="M18 15h4"/></svg>`,
@@ -58,7 +58,21 @@ export const SVG_ICONS = {
   slash: `<svg ${attrs}><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m14 7-4 10"/></svg>`,
   alignLeft: `<svg ${attrs}><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h14"/></svg>`,
   alignCenter: `<svg ${attrs}><path d="M4 6h16"/><path d="M7 12h10"/><path d="M5 18h14"/></svg>`,
-  alignRight: `<svg ${attrs}><path d="M4 6h16"/><path d="M10 12h10"/><path d="M6 18h14"/></svg>`
+  alignRight: `<svg ${attrs}><path d="M4 6h16"/><path d="M10 12h10"/><path d="M6 18h14"/></svg>`,
+  arrowLeft: `<svg ${attrs}><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`,
+  redo: `<svg ${attrs}><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>`,
+  moreHorizontal: `<svg ${attrs}><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg>`,
+  underline: `<svg ${attrs}><path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/></svg>`,
+  strike: `<svg ${attrs}><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><path d="M4 12h16"/></svg>`,
+  highlight: `<svg ${attrs}><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>`,
+  h3: `<svg ${attrs}><path d="M3 6v12"/><path d="M10 6v12"/><path d="M3 12h7"/><path d="M14.5 9.5a2.5 2.5 0 0 1 4.5 1.5c0 1.3-1.2 2-2.5 2 1.5 0 2.8.8 2.8 2.2a2.8 2.8 0 0 1-5.1 1.5"/></svg>`,
+  divider: `<svg ${attrs}><path d="M3 12h18"/><path d="M7 7h10" opacity="0.4"/><path d="M7 17h10" opacity="0.4"/></svg>`,
+  aiCrayon: `<svg ${attrs}><path d="m14.5 5.5 4 4L7 21H3v-4L14.5 5.5Z"/><path d="m12 8 4 4"/><path d="M15 21h6"/></svg>`,
+  proofread: `<svg ${attrs}><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="m8.5 11 1.8 1.8 3.2-3.3"/></svg>`,
+  extend: `<svg ${attrs}><path d="M5 7h14"/><path d="M5 12h10"/><path d="M5 17h6"/><path d="m15 17 4-4"/><path d="M15 13h4v4"/></svg>`,
+  glasses: `<svg ${attrs}><circle cx="6.5" cy="13" r="3.5"/><circle cx="17.5" cy="13" r="3.5"/><path d="M10 13h4"/><path d="M3 13V9a2 2 0 0 1 2-2"/><path d="M21 13V9a2 2 0 0 0-2-2"/></svg>`,
+  smile: `<svg ${attrs}><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r="0.8" fill="currentColor"/><circle cx="15" cy="10" r="0.8" fill="currentColor"/></svg>`,
+  send: `<svg ${attrs}><path d="M5 12h14"/><path d="m13 5 7 7-7 7"/></svg>`
 };
 
 export function getIconSvg(name) {

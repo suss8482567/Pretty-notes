@@ -6,7 +6,7 @@ import {
   splitFallbackBlocks,
   toggleTaskCheckboxInMarkdown
 } from "./markdown-blocks.js";
-import { getPreviewLibs } from "./preview.js";
+import { getPreviewLibs, preprocessRichMarkdown, RICH_SANITIZE_OPTIONS } from "./preview.js";
 import {
   addTableColumn,
   addTableRow,
@@ -24,11 +24,31 @@ import {
   updateTableCell
 } from "./rich-editing.js";
 import { downloadText } from "./storage.js";
+import {
+  animateCheckboxPulse,
+  animateHeightDelta,
+  animateRowEnter
+} from "./motion.js";
 
 function autoSizeTextarea(el) {
   if (!el) return;
   el.style.height = "auto";
   el.style.height = `${Math.max(38, el.scrollHeight)}px`;
+}
+
+function autoSizeTableCell(el) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = `${Math.max(36, el.scrollHeight)}px`;
+}
+
+function computeColWidthCh(headers, rows, colIdx) {
+  let maxLen = (headers[colIdx] || "").length;
+  for (const r of rows) {
+    const len = (r[colIdx] || "").length;
+    if (len > maxLen) maxLen = len;
+  }
+  return Math.min(18, Math.max(9, maxLen + 1));
 }
 
 function getCaretCoordinatesApprox(ta, pos) {
@@ -198,10 +218,12 @@ export function createLiveEditor({
   }
 
   function getThemeKey() {
+    const palette = document.documentElement?.dataset?.palette || "paper";
     const meta = document.querySelector('meta[name="color-scheme"]')?.content;
-    if (meta === "dark") return "dark";
-    if (meta === "light") return "light";
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    const scheme = meta === "dark" ? "dark"
+      : meta === "light" ? "light"
+        : (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    return `${palette}:${scheme}`;
   }
 
   function parseBlocks(md) {
@@ -244,7 +266,6 @@ export function createLiveEditor({
     slashState.selectedIdx = 0;
     slashState.ta = null;
     slashMenuEl.hidden = true;
-    slashMenuEl.innerHTML = "";
   }
 
   function positionSlashMenu(ta, pos) {
@@ -654,10 +675,13 @@ export function createLiveEditor({
       `;
 
       bar.querySelector(".tbl-raw-toggle").onclick = () => {
+        const beforeH = shell.closest(".note-block")?.getBoundingClientRect().height || 0;
         syncTableMarkdown();
         blocks = parseBlocks(markdown);
         activeEdit.tableRawMode = true;
-        render();
+        render().then(() => {
+          animateHeightDelta(container.querySelector(`.note-block[data-block-idx="${blockIdx}"]`), beforeH);
+        });
       };
 
       bar.querySelector(".tbl-done-btn").onclick = () => commit();
@@ -682,15 +706,16 @@ export function createLiveEditor({
       t.headers.forEach((hVal, c) => {
         const th = document.createElement("th");
         th.className = "tbl-head-cell";
+        const colCh = computeColWidthCh(t.headers, t.rows, c);
+        th.style.setProperty("--col-w", `${colCh}ch`);
         const align = t.alignments[c] || "none";
         const alignIcon = align === "center" ? "alignCenter" : align === "right" ? "alignRight" : "alignLeft";
 
         const wrap = document.createElement("div");
         wrap.className = "tbl-col-head-wrap";
 
-        const input = document.createElement("input");
-        input.type = "text";
-        input.size = 1;
+        const input = document.createElement("textarea");
+        input.rows = 1;
         input.className = "tbl-cell tbl-head-input";
         input.value = hVal;
         input.placeholder = `Column ${c + 1}`;
@@ -764,10 +789,11 @@ export function createLiveEditor({
         rowVals.forEach((cellVal, c) => {
           const td = document.createElement("td");
           td.className = "tbl-body-cell";
+          const colCh = computeColWidthCh(t.headers, t.rows, c);
+          td.style.setProperty("--col-w", `${colCh}ch`);
           const align = t.alignments[c] || "none";
-          const input = document.createElement("input");
-          input.type = "text";
-          input.size = 1;
+          const input = document.createElement("textarea");
+          input.rows = 1;
           input.className = "tbl-cell tbl-body-input";
           input.value = cellVal;
           input.placeholder = "…";
@@ -789,16 +815,19 @@ export function createLiveEditor({
       // Handle live input & keyboard cell traversal cleanly
       scrollWrap.addEventListener("input", e => {
         const inp = e.target;
-        if (!(inp instanceof HTMLInputElement) || !inp.classList.contains("tbl-cell")) return;
+        if (!(inp instanceof HTMLTextAreaElement) || !inp.classList.contains("tbl-cell")) return;
+        const cleanVal = inp.value.replace(/\r?\n/g, " ");
+        if (cleanVal !== inp.value) inp.value = cleanVal;
+        autoSizeTableCell(inp);
         const r = Number(inp.dataset.row);
         const c = Number(inp.dataset.col);
-        activeEdit.tableState = updateTableCell(activeEdit.tableState, r, c, inp.value);
+        activeEdit.tableState = updateTableCell(activeEdit.tableState, r, c, cleanVal);
         syncTableMarkdown();
       });
 
       scrollWrap.addEventListener("keydown", e => {
         const inp = e.target;
-        if (!(inp instanceof HTMLInputElement) || !inp.classList.contains("tbl-cell")) return;
+        if (!(inp instanceof HTMLTextAreaElement) || !inp.classList.contains("tbl-cell")) return;
         const composing = e.isComposing || e.keyCode === 229;
         if (composing) return;
 
@@ -830,6 +859,7 @@ export function createLiveEditor({
               activeEdit.tableState = addTableRow(activeEdit.tableState);
               syncTableMarkdown();
               rebuildGrid({ row: activeEdit.tableState.rows.length - 1, col: 0 });
+              animateRowEnter(shell.querySelector("tbody tr:last-child"));
             }
           } else {
             if (c > 0) {
@@ -849,17 +879,18 @@ export function createLiveEditor({
             activeEdit.tableState = addTableRow(activeEdit.tableState);
             syncTableMarkdown();
             rebuildGrid({ row: activeEdit.tableState.rows.length - 1, col: c });
+            animateRowEnter(shell.querySelector("tbody tr:last-child"));
           }
           return;
         }
 
         if (e.key === "ArrowDown" && !e.altKey) {
-          if (r + 1 < numRows) {
+          if (r + 1 < numRows && inp.selectionEnd === inp.value.length) {
             e.preventDefault();
             focusTableCell(r + 1, c);
           }
         } else if (e.key === "ArrowUp" && !e.altKey) {
-          if (r > -1) {
+          if (r > -1 && inp.selectionStart === 0) {
             e.preventDefault();
             focusTableCell(r - 1, c);
           }
@@ -880,6 +911,7 @@ export function createLiveEditor({
         activeEdit.tableState = addTableRow(activeEdit.tableState);
         syncTableMarkdown();
         rebuildGrid({ row: activeEdit.tableState.rows.length - 1, col: 0 });
+        animateRowEnter(shell.querySelector("tbody tr:last-child"));
       };
       foot.querySelector(".tbl-foot-add-col").onclick = () => {
         activeEdit.tableState = addTableColumn(activeEdit.tableState);
@@ -888,10 +920,10 @@ export function createLiveEditor({
       };
 
       shell.append(bar, scrollWrap, foot);
-
-      if (nextFocusCell) {
-        requestAnimationFrame(() => focusTableCell(nextFocusCell.row, nextFocusCell.col));
-      }
+      requestAnimationFrame(() => {
+        shell.querySelectorAll(".tbl-cell").forEach(autoSizeTableCell);
+        if (nextFocusCell) focusTableCell(nextFocusCell.row, nextFocusCell.col);
+      });
     };
 
     rebuildGrid(activeEdit.focusCell || null);
@@ -958,7 +990,12 @@ export function createLiveEditor({
         markdown = blocks.map((b, i) => (i === blockIdx ? nextBlockRaw : b.raw)).join("");
         blocks = parseBlocks(markdown);
         onInput?.(markdown);
-        render();
+        render().then(() => {
+          const targetCb = container
+            .querySelector(`.note-block[data-block-idx="${blockIdx}"]`)
+            ?.querySelectorAll('input[type="checkbox"]')?.[cbIdx];
+          animateCheckboxPulse(targetCb);
+        });
       });
     });
   }
@@ -981,8 +1018,8 @@ export function createLiveEditor({
     }
 
     if (libs?.marked && libs?.DOMPurify && block.token) {
-      const parsedHtml = libs.marked.parser([block.token]);
-      blockEl.innerHTML = libs.DOMPurify.sanitize(parsedHtml);
+      const parsedHtml = libs.marked.parse(preprocessRichMarkdown(block.raw));
+      blockEl.innerHTML = libs.DOMPurify.sanitize(parsedHtml, RICH_SANITIZE_OPTIONS);
       wrapTablesInScrollRegions(blockEl);
       wireInteractiveCheckboxes(blockEl, idx);
     } else {
@@ -1006,17 +1043,17 @@ export function createLiveEditor({
       const emptyShell = document.createElement("div");
       emptyShell.className = "note-empty-shell";
 
-      const ta = buildBlockTextarea("", 'Write in Markdown, type "/" to insert lists or tables, or load Test Text…');
+      const ta = buildBlockTextarea("", 'Write in Markdown or type "/" to insert');
       ta.classList.add("note-empty-ta");
       activeEdit = { mode: "empty", el: ta };
 
       const quickBar = document.createElement("div");
       quickBar.className = "empty-quickbar";
       quickBar.innerHTML = `
-        <span class="muted">Quick start:</span>
-        <button type="button" class="ghost sm empty-tpl-btn">Browse Templates</button>
-        <button type="button" class="ghost sm empty-tt-btn">Load Test Text</button>
-        <button type="button" class="ghost sm empty-tbl-btn"><span class="btn-icon">${getIconSvg("table")}</span>Insert Table</button>
+        <span class="muted">Start with</span>
+        <button type="button" class="ghost sm empty-tpl-btn">Templates</button>
+        <button type="button" class="ghost sm empty-tt-btn">Sample notes</button>
+        <button type="button" class="ghost sm empty-tbl-btn"><span class="btn-icon">${getIconSvg("table")}</span>Insert table</button>
       `;
       quickBar.querySelector(".empty-tpl-btn").onclick = () => onOpenTemplates?.();
       quickBar.querySelector(".empty-tt-btn").onclick = e => onOpenTestText?.(e.currentTarget);
@@ -1064,9 +1101,12 @@ export function createLiveEditor({
         hint.querySelector(".tbl-visual-toggle")?.addEventListener("click", () => {
           const parsed = parseMarkdownTable(ta.value);
           if (parsed) {
+            const beforeH = editorWrap.getBoundingClientRect().height || 0;
             activeEdit.tableState = parsed;
             activeEdit.tableRawMode = false;
-            render();
+            render().then(() => {
+              animateHeightDelta(container.querySelector(`.note-block[data-block-idx="${idx}"]`), beforeH);
+            });
           }
         });
         editorWrap.append(ta, hint);
@@ -1082,7 +1122,7 @@ export function createLiveEditor({
         el.innerHTML = `<div class="mmd-wrap muted">Rendering diagram…</div>`;
         pendingMermaid.push({ el, block, idx });
       } else if (libs?.marked && libs?.DOMPurify && block.token) {
-        el.innerHTML = libs.DOMPurify.sanitize(libs.marked.parser([block.token]));
+        el.innerHTML = libs.DOMPurify.sanitize(libs.marked.parse(preprocessRichMarkdown(block.raw)), RICH_SANITIZE_OPTIONS);
         wrapTablesInScrollRegions(el);
         wireInteractiveCheckboxes(el, idx);
       } else {
@@ -1150,6 +1190,8 @@ export function createLiveEditor({
 
   function openBlock(idx, { focusCell = null } = {}) {
     if (activeEdit && activeEdit.mode === "block" && activeEdit.index === idx) return;
+    const prevBlockEl = container.querySelector(`.note-block[data-block-idx="${idx}"]`);
+    const beforeH = prevBlockEl?.getBoundingClientRect().height || 0;
     commit({ silentRender: true });
     blocks = parseBlocks(markdown);
     if (idx < 0 || idx >= blocks.length) return;
@@ -1163,7 +1205,11 @@ export function createLiveEditor({
       tableRawMode: false,
       focusCell
     };
-    render();
+    render().then(() => {
+      if (parsedTable) {
+        animateHeightDelta(container.querySelector(`.note-block[data-block-idx="${idx}"]`), beforeH);
+      }
+    });
   }
 
   function openAppend() {
@@ -1176,6 +1222,11 @@ export function createLiveEditor({
     closeSlashMenu();
     if (!activeEdit) return;
     const prevMode = activeEdit.mode;
+    const prevIdx = activeEdit.index;
+    const wasTable = Boolean(prevMode === "block" && activeEdit.tableState);
+    const beforeH = (!silentRender && wasTable)
+      ? (container.querySelector(`.note-block[data-block-idx="${prevIdx}"]`)?.getBoundingClientRect().height || 0)
+      : 0;
     if (prevMode === "block" && activeEdit.tableState && !activeEdit.tableRawMode) {
       const mdTable = serializeMarkdownTable(activeEdit.tableState);
       markdown = replaceBlockRaw(blocks, activeEdit.index, mdTable);
@@ -1194,7 +1245,11 @@ export function createLiveEditor({
     blocks = parseBlocks(markdown);
     notifyEditingState();
     if (!silentRender) {
-      render();
+      render().then(() => {
+        if (wasTable && beforeH) {
+          animateHeightDelta(container.querySelector(`.note-block[data-block-idx="${prevIdx}"]`), beforeH);
+        }
+      });
     }
   }
 
@@ -1264,6 +1319,7 @@ export function createLiveEditor({
       commit();
     },
     refreshTheme() {
+      svgCache.clear();
       if (!activeEdit && markdown.trim()) {
         render();
       }

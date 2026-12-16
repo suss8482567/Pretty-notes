@@ -64,7 +64,7 @@ export function mountAiSettings({
             : "Needs model ID";
 
       const card = document.createElement("div");
-      card.className = "card grid";
+      card.className = "provider-item grid";
       card.innerHTML = `
         <h4>
           <span>${esc(p.name)} <span class="muted tabular" style="font-weight:500">· ${esc(statusText)}</span></span>

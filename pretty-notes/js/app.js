@@ -6,10 +6,12 @@ import { checkAborted, loadClassifier, raceWithAbort, resolveRunner } from "./ai
 import { setupDialogs } from "./dialogs.js";
 import { getIconSvg, hydrateIcons } from "./icons.js";
 import { createLiveEditor } from "./live-editor.js";
+import { createMobileEditor } from "./mobile-editor.js";
 import { setupNotifications } from "./notifications.js";
 import { computeNoteStats, deriveSnippet, formatRelativeTime } from "./preferences.js";
 import { renderMarkdownInto } from "./preview.js";
 import {
+  buildExportMarkdown,
   deriveTitle,
   downloadText,
   generateId,
@@ -21,6 +23,12 @@ import {
 } from "./storage.js";
 import { getTestTextPreset, TEST_TEXT_PRESETS } from "./test-texts.js";
 import { watchDocumentAppearance } from "./theme.js";
+import {
+  animateNoteSwitch,
+  cancelTaggedAnimations,
+  runViewTransition,
+  settleDrawerGesture
+} from "./motion.js";
 
 const $ = id => document.getElementById(id);
 const shellEl = document.querySelector(".app-shell");
@@ -49,14 +57,57 @@ let lastDeleted = null;
 const getActiveNote = () => state.notes.find(n => n.id === state.activeNoteId) || state.notes[0];
 
 const studioColEl = document.querySelector(".studio-col");
-const mobileQuickBarEl = $("mobileQuickBar");
+const mobileEditorShellEl = $("mobileEditorShell");
+const mobileBottomDockEl = $("mobileBottomDock");
+const mobilePrimaryBarEl = $("mobilePrimaryBar");
+const mobileListsBarEl = $("mobileListsBar");
+const mobileFormatBarEl = $("mobileFormatBar");
+const mobileActionBarEl = $("mobileActionBar");
+
+let mobileDockMode = "primary"; // "primary" | "lists" | "format" | "action"
+let mobileEditingActive = false;
+let isReviewing = false;
+let isAiBusy = false;
 
 const notifications = setupNotifications({
   isEditing: () => (
     document.activeElement?.tagName === "TEXTAREA" ||
-    document.activeElement?.classList?.contains("tbl-cell")
+    document.activeElement?.classList?.contains("tbl-cell") ||
+    Boolean(document.activeElement?.isContentEditable) ||
+    document.activeElement?.id === "mobileTitleInput"
   )
 });
+
+function setMobileDockMode(nextMode) {
+  mobileDockMode = nextMode;
+  if (mobilePrimaryBarEl) mobilePrimaryBarEl.hidden = nextMode !== "primary";
+  if (mobileListsBarEl) mobileListsBarEl.hidden = nextMode !== "lists";
+  if (mobileFormatBarEl) mobileFormatBarEl.hidden = nextMode !== "format";
+  if (mobileActionBarEl) mobileActionBarEl.hidden = nextMode !== "action";
+  if (mobileBottomDockEl) mobileBottomDockEl.dataset.dockMode = nextMode;
+}
+
+function syncMobileTopControls() {
+  const undoBtn = $("mobileUndoBtn");
+  const redoBtn = $("mobileRedoBtn");
+  const doneBtn = $("mobileDoneBtn");
+  const moreBtn = $("mobileMoreBtn");
+  if (undoBtn) undoBtn.disabled = isReviewing || isAiBusy || !mobileEditor.canUndo();
+  if (redoBtn) redoBtn.disabled = isReviewing || isAiBusy || !mobileEditor.canRedo();
+  const showDone = mobileEditingActive && !isReviewing && !isAiBusy;
+  if (doneBtn) doneBtn.hidden = !showDone;
+  if (moreBtn) moreBtn.hidden = showDone;
+}
+
+function updateMobileFormatPressed(fmtState) {
+  if (!mobileBottomDockEl || !fmtState) return;
+  mobileBottomDockEl.querySelectorAll("[data-fmt]").forEach(btn => {
+    const k = btn.dataset.fmt;
+    if (k in fmtState && typeof fmtState[k] === "boolean") {
+      btn.setAttribute("aria-pressed", fmtState[k] ? "true" : "false");
+    }
+  });
+}
 
 const liveEditor = createLiveEditor({
   container: noteDocumentEl,
@@ -77,24 +128,52 @@ const liveEditor = createLiveEditor({
       $("openTestText")?.click();
     }
   },
-  onEditingStateChange: ({ active, kind }) => {
-    const showQuickBar = Boolean(active && kind === "text");
-    studioColEl?.classList.toggle("is-editing-text", showQuickBar);
+  onEditingStateChange: ({ active }) => {
     studioColEl?.classList.toggle("is-editing-any", Boolean(active));
-    if (mobileQuickBarEl) {
-      mobileQuickBarEl.hidden = !showQuickBar;
-    }
   }
 });
 
+const mobileEditor = createMobileEditor({
+  container: mobileEditorShellEl,
+  onChange: ({ title, body }) => {
+    const n = getActiveNote();
+    n.title = title;
+    n.body = body;
+    n.updatedAt = Date.now();
+    saveJSON("pn_notes", state.notes);
+    updateActiveHeaderMeta();
+    renderSidebarList();
+    $("undo").hidden = true;
+  },
+  onHistoryChange: () => syncMobileTopControls(),
+  onEditingStateChange: ({ active }) => {
+    mobileEditingActive = Boolean(active);
+    studioColEl?.classList.toggle("is-editing-any", Boolean(active));
+    syncMobileTopControls();
+  },
+  onFormatStateChange: fmtState => updateMobileFormatPressed(fmtState)
+});
+
 const appearance = watchDocumentAppearance({
-  onThemeApplied: () => liveEditor.refreshTheme()
+  onThemeApplied: () => {
+    liveEditor.refreshTheme();
+    mobileEditor.refreshTheme();
+  }
 });
 
 const mobileMql = window.matchMedia?.("(max-width: 820px)");
 
 function isMobileViewport() {
   return mobileMql?.matches ?? false;
+}
+
+function syncActiveViewportEditorMode() {
+  const mobile = isMobileViewport();
+  if (noteDocumentEl) noteDocumentEl.hidden = mobile;
+  if (mobileEditorShellEl) mobileEditorShellEl.hidden = !mobile;
+  if (!mobile) {
+    setMobileDockMode("primary");
+  }
 }
 
 function setSidebarOpen(open, persistDesktop = true) {
@@ -122,6 +201,13 @@ function setSidebarOpen(open, persistDesktop = true) {
 }
 
 mobileMql?.addEventListener?.("change", e => {
+  if (e.matches) {
+    liveEditor.commit();
+  } else {
+    mobileEditor.commit();
+  }
+  syncActiveViewportEditorMode();
+  loadActiveNoteIntoUI();
   setSidebarOpen(e.matches ? false : appearance.getState().sidebarOpen, false);
 });
 
@@ -137,11 +223,14 @@ function setupDrawerSwipe() {
   let railWidth = 300;
   let axis = null;
   let lastDx = 0;
+  let baseDx = 0;
+  let activeSettle = null;
 
   const resetGesture = () => {
     activePointerId = null;
     axis = null;
     lastDx = 0;
+    baseDx = 0;
     delete rail.dataset.swiping;
     delete backdrop.dataset.swiping;
     rail.style.transform = "";
@@ -152,13 +241,23 @@ function setupDrawerSwipe() {
     if (!isMobileViewport() || shellEl.classList.contains("rail-collapsed")) return;
     if (e.isPrimary === false || (e.pointerType === "mouse" && e.button !== 0)) return;
     if (e.target.closest("input, textarea, select")) return;
+    if (activeSettle) {
+      const m41 = new DOMMatrixReadOnly(getComputedStyle(rail).transform).m41;
+      baseDx = Number.isFinite(m41) ? Math.min(0, m41) : 0;
+      activeSettle.cancel();
+      activeSettle = null;
+    } else {
+      baseDx = 0;
+    }
+    cancelTaggedAnimations(rail, "pn-drawer-settle");
+    cancelTaggedAnimations(backdrop, "pn-drawer-settle");
     activePointerId = e.pointerId;
     startX = e.clientX;
     startY = e.clientY;
     startTime = performance.now();
     railWidth = Math.max(180, rail.getBoundingClientRect().width || 300);
     axis = null;
-    lastDx = 0;
+    lastDx = baseDx;
   });
 
   rail.addEventListener("pointermove", e => {
@@ -168,7 +267,7 @@ function setupDrawerSwipe() {
 
     if (!axis) {
       if (Math.hypot(dx, dy) < 8) return;
-      if (Math.abs(dy) > Math.abs(dx) || dx > 4) {
+      if (Math.abs(dy) > Math.abs(dx) || (baseDx === 0 && dx > 4)) {
         activePointerId = null;
         return;
       }
@@ -182,7 +281,7 @@ function setupDrawerSwipe() {
       }
     }
 
-    const clamped = Math.min(0, Math.max(-railWidth, dx));
+    const clamped = Math.min(0, Math.max(-railWidth, baseDx + dx));
     lastDx = clamped;
     const progress = Math.min(1, Math.abs(clamped) / railWidth);
     rail.style.transform = `translate3d(${clamped}px, 0, 0)`;
@@ -195,7 +294,7 @@ function setupDrawerSwipe() {
     const dx = lastDx;
     const width = railWidth;
     const elapsed = Math.max(16, performance.now() - startTime);
-    const velocity = -dx / elapsed;
+    const velocity = Math.max(0, (baseDx - dx) / elapsed);
     try {
       if (rail.hasPointerCapture?.(e.pointerId)) {
         rail.releasePointerCapture(e.pointerId);
@@ -203,14 +302,43 @@ function setupDrawerSwipe() {
     } catch {
       // Ignore release errors.
     }
-    resetGesture();
-    if (wasHorizontal && e.type === "pointerup" && (Math.abs(dx) >= width * 0.35 || velocity > 0.25)) {
-      setSidebarOpen(false, false);
+    if (wasHorizontal && e.type === "pointerup") {
+      const shouldClose = Math.abs(dx) >= width * 0.35 || velocity > 0.25;
+      activePointerId = null;
+      axis = null;
+      activeSettle = settleDrawerGesture({
+        rail,
+        backdrop,
+        currentDx: dx,
+        width,
+        velocity,
+        shouldClose,
+        onFinish: () => {
+          activeSettle = null;
+          resetGesture();
+          if (shouldClose) {
+            setSidebarOpen(false, false);
+          }
+        }
+      });
+      return;
     }
+    resetGesture();
   };
 
   rail.addEventListener("pointerup", finishGesture);
   rail.addEventListener("pointercancel", finishGesture);
+}
+
+function commitActiveEditor() {
+  if (isMobileViewport()) mobileEditor.commit();
+  else liveEditor.commit();
+}
+
+function getActiveBodyMarkdown() {
+  return isMobileViewport()
+    ? mobileEditor.getNoteSnapshot().body
+    : liveEditor.getValue();
 }
 
 function renderSidebarList() {
@@ -219,7 +347,7 @@ function renderSidebarList() {
   list.innerHTML = "";
 
   const filtered = query
-    ? state.notes.filter(n => (n.body || "").toLowerCase().includes(query))
+    ? state.notes.filter(n => `${n.title || ""}\n${n.body || ""}`.toLowerCase().includes(query))
     : state.notes;
 
   $("railCount").textContent = `${state.notes.length} note${state.notes.length === 1 ? "" : "s"}`;
@@ -230,7 +358,7 @@ function renderSidebarList() {
   }
 
   for (const n of filtered) {
-    const title = deriveTitle(n.body);
+    const title = deriveTitle(n.body, n.title);
     const snippet = deriveSnippet(n.body, 64);
     const stats = computeNoteStats(n.body);
     const active = n.id === state.activeNoteId;
@@ -248,10 +376,11 @@ function renderSidebarList() {
       </span>
     `;
     btn.onclick = () => {
-      liveEditor.commit();
+      const switched = state.activeNoteId !== n.id;
+      commitActiveEditor();
       state.activeNoteId = n.id;
       saveJSON("pn_active_id", state.activeNoteId);
-      loadActiveNoteIntoUI();
+      loadActiveNoteIntoUI({ animateSwitch: switched });
       if (isMobileViewport()) setSidebarOpen(false, false);
     };
     list.appendChild(btn);
@@ -261,13 +390,21 @@ function renderSidebarList() {
 function updateActiveHeaderMeta() {
   const n = getActiveNote();
   const body = n?.body || "";
-  $("activeTitle").textContent = deriveTitle(body);
+  $("activeTitle").textContent = deriveTitle(body, n?.title || "");
   $("noteStats").textContent = computeNoteStats(body).label;
 }
 
-function loadActiveNoteIntoUI({ focusEmpty = false } = {}) {
-  const body = getActiveNote().body || "";
-  liveEditor.setValue(body, { focusEmpty });
+function loadActiveNoteIntoUI({ focusEmpty = false, animateSwitch = false } = {}) {
+  const cur = getActiveNote();
+  const body = cur?.body || "";
+  if (isMobileViewport()) {
+    mobileEditor.setNote(cur, { focusEmpty });
+    syncMobileTopControls();
+    if (animateSwitch) animateNoteSwitch(mobileEditorShellEl);
+  } else {
+    liveEditor.setValue(body, { focusEmpty });
+    if (animateSwitch) animateNoteSwitch(noteDocumentEl);
+  }
   updateActiveHeaderMeta();
   renderSidebarList();
   $("undo").hidden = true;
@@ -276,19 +413,21 @@ function loadActiveNoteIntoUI({ focusEmpty = false } = {}) {
 function applyTestTextPreset(presetId) {
   const preset = getTestTextPreset(presetId);
   if (!preset) return;
-  liveEditor.commit();
+  commitActiveEditor();
   const openInNew = $("testTextNewNote").checked;
   const cur = getActiveNote();
   const previousBody = cur.body || "";
+  const previousTitle = cur.title || "";
 
   if (openInNew) {
-    const n = { id: generateId(), body: preset.body, updatedAt: Date.now() };
+    const n = { id: generateId(), title: "", body: preset.body, updatedAt: Date.now() };
     state.notes.unshift(n);
     state.activeNoteId = n.id;
     saveJSON("pn_notes", state.notes);
     saveJSON("pn_active_id", state.activeNoteId);
     loadActiveNoteIntoUI();
   } else {
+    cur.title = "";
     cur.body = preset.body;
     cur.updatedAt = Date.now();
     saveJSON("pn_notes", state.notes);
@@ -304,9 +443,10 @@ function applyTestTextPreset(presetId) {
   notifications.notify({
     level: "success",
     title: `Loaded: ${preset.name}`,
-    message: openInNew ? "Created a new test note." : "Inserted preset into active note.",
+    message: openInNew ? "Created a new sample note" : "Inserted preset into active note",
     actionLabel: !openInNew && previousBody.trim() ? "Undo" : "",
     onAction: !openInNew && previousBody.trim() ? () => {
+      cur.title = previousTitle;
       cur.body = previousBody;
       cur.updatedAt = Date.now();
       saveJSON("pn_notes", state.notes);
@@ -390,6 +530,9 @@ function setupMobileMoreMenu() {
         // Ignore popover close errors.
       }
       switch (btn.dataset.moreAction) {
+        case "new-note":
+          createAndOpenNote();
+          break;
         case "test-text":
           try {
             $("testTextMenu").showPopover?.();
@@ -413,6 +556,10 @@ function setupMobileMoreMenu() {
 
 function renderBackendSelect() {
   state.selectedBackend = renderBackendOptions($("backend"), state.providers, state.selectedBackend);
+  const mobBackend = $("mobileBackend");
+  if (mobBackend) {
+    renderBackendOptions(mobBackend, state.providers, state.selectedBackend);
+  }
 }
 
 function syncGlobalAiConfig() {
@@ -421,32 +568,73 @@ function syncGlobalAiConfig() {
   renderBackendSelect();
 }
 
+function syncMobileActionBar() {
+  const statusTxt = statusEl?.textContent || "";
+  if ($("mobileActionStatus")) $("mobileActionStatus").textContent = statusTxt;
+  if ($("mobileCancelAi")) {
+    $("mobileCancelAi").hidden = !isAiBusy;
+    $("mobileCancelAi").disabled = $("cancel")?.disabled ?? false;
+  }
+  if ($("mobileDiscardDiff")) $("mobileDiscardDiff").hidden = !isReviewing || isAiBusy;
+  if ($("mobileAcceptDiff")) $("mobileAcceptDiff").hidden = !isReviewing || isAiBusy;
+
+  if (isReviewing || isAiBusy) {
+    setMobileDockMode("action");
+  } else if (mobileDockMode === "action") {
+    setMobileDockMode("primary");
+  }
+  syncMobileTopControls();
+}
+
+function setStatusMessage(msg) {
+  statusEl.textContent = msg;
+  if ($("mobileActionStatus")) $("mobileActionStatus").textContent = msg;
+}
+
 function mode(reviewing) {
-  $("workspace").hidden = reviewing;
-  $("toolbar").hidden = reviewing;
-  $("review").hidden = !reviewing;
-  $("backend").hidden = reviewing;
-  for (const id of ["pretty", "polish", "summarize", "suggest", "diagram"]) {
-    $(id).hidden = reviewing;
+  const nextReviewing = Boolean(reviewing);
+  if (isReviewing === nextReviewing) {
+    syncMobileActionBar();
+    return;
   }
-  $("accept").hidden = !reviewing;
-  $("discard").hidden = !reviewing;
-  $("cancel").hidden = true;
-  if (reviewing) {
-    $("undo").hidden = true;
-    $("aiPanel").hidden = true;
-    if (mobileQuickBarEl) mobileQuickBarEl.hidden = true;
-    studioColEl?.classList.remove("is-editing-text", "is-editing-any");
-  }
+  runViewTransition({
+    update: () => {
+      isReviewing = nextReviewing;
+      $("workspace").hidden = nextReviewing;
+      $("toolbar").hidden = nextReviewing;
+      $("review").hidden = !nextReviewing;
+      $("backend").hidden = nextReviewing;
+      for (const id of ["pretty", "polish", "summarize", "suggest", "diagram"]) {
+        $(id).hidden = nextReviewing;
+      }
+      $("accept").hidden = !nextReviewing;
+      $("discard").hidden = !nextReviewing;
+      $("cancel").hidden = true;
+      if (nextReviewing) {
+        $("undo").hidden = true;
+        $("aiPanel").hidden = true;
+        studioColEl?.classList.remove("is-editing-any");
+      }
+      syncMobileActionBar();
+    },
+    getFocusTarget: () => (
+      nextReviewing
+        ? $("review")
+        : (isMobileViewport() ? mobileEditorShellEl : $("noteCanvas"))
+    )
+  });
 }
 
 function setBusy(busy) {
+  isAiBusy = Boolean(busy);
   for (const id of ["pretty", "polish", "summarize", "suggest", "diagram", "backend"]) {
     $(id).disabled = busy;
   }
+  if ($("mobileBackend")) $("mobileBackend").disabled = busy;
   const cancelBtn = $("cancel");
   cancelBtn.hidden = !busy;
   cancelBtn.disabled = false;
+  syncMobileActionBar();
 }
 
 function show() {
@@ -511,15 +699,26 @@ function show() {
   mode(true);
 }
 
-async function runAction(action, extraTemplate = null) {
-  liveEditor.commit();
-  const text = liveEditor.getValue();
+const DIFF_REVIEW_ACTIONS = new Set([
+  "pretty",
+  "polish",
+  "proofread",
+  "polishGeneral",
+  "polishProfessional",
+  "polishSimple",
+  "polishFriendly",
+  "template"
+]);
+
+async function runAction(action, extraParam = null) {
+  commitActiveEditor();
+  const text = getActiveBodyMarkdown();
   if (!text.trim()) {
-    statusEl.textContent = "Write some note text first.";
+    setStatusMessage("Write some text first");
     notifications.notify({
       level: "warning",
       title: "Empty note",
-      message: "Write text or load a Test Text preset before running AI."
+      message: "Write text or load a sample note first"
     });
     return;
   }
@@ -532,7 +731,7 @@ async function runAction(action, extraTemplate = null) {
 
   const setSafeStatus = msg => {
     if (reqId === activeRequestId && !signal.aborted) {
-      statusEl.textContent = msg;
+      setStatusMessage(msg);
     }
   };
 
@@ -547,41 +746,52 @@ async function runAction(action, extraTemplate = null) {
     });
     checkAborted(signal);
 
-    if (action === "pretty" || action === "polish" || action === "template") {
-      reviewMode = action;
-      const sys = action === "template" ? PROMPTS.template(extraTemplate) : PROMPTS[action];
+    if (DIFF_REVIEW_ACTIONS.has(action)) {
+      reviewMode = action === "pretty" ? "pretty" : action === "template" ? "template" : "polish";
+      const sys = action === "template" ? PROMPTS.template(extraParam) : PROMPTS[action];
       const cs = action === "template"
         ? [text]
         : chunk(text, runner.isExternal ? 4500 : 1000, runner.isExternal ? 7000 : 2200);
       runs = [];
       showAllFlags = false;
+      const statusVerb = action === "pretty"
+        ? "Formatting"
+        : action === "template"
+          ? "Organizing"
+          : action === "proofread"
+            ? "Proofreading"
+            : "Polishing";
       for (let i = 0; i < cs.length; i++) {
         checkAborted(signal);
-        setSafeStatus(`[${runner.label}] ${action === "pretty" ? "Formatting" : action === "polish" ? "Polishing" : "Organizing"} part ${i + 1} of ${cs.length}…`);
+        setSafeStatus(`[${runner.label}] ${statusVerb} part ${i + 1} of ${cs.length}…`);
         const budget = Math.min(4096, Math.max(768, cs[i].length + 512));
         const out = await runner.run(sys, cs[i], budget);
         checkAborted(signal);
         runs.push({ orig: cs[i], out, choices: {}, defaultChoice: action === "pretty" ? "orig" : "model" });
       }
       if (reqId !== activeRequestId) return;
-      statusEl.textContent = "";
+      setStatusMessage("");
       prev = text;
       show();
     } else {
       setSafeStatus(`[${runner.label}] Working…`);
       const input = text.length > 10000 && !runner.isExternal ? text.slice(0, 6000) : text;
-      const out = await runner.run(PROMPTS[action], input, action === "diagram" ? 1400 : 1024);
+      const sys = action === "custom" ? PROMPTS.custom(extraParam) : PROMPTS[action];
+      const out = await runner.run(sys, input, action === "diagram" ? 1400 : 1024);
       checkAborted(signal);
       if (reqId !== activeRequestId) return;
       lastAiRaw = out.trim();
-      $("aiTitle").textContent = action === "summary"
-        ? "Summary"
-        : action === "suggest"
-          ? "Suggestions"
-          : "Diagram / Mind Map";
+      const titleMap = {
+        summary: "Summary",
+        suggest: "Suggestions",
+        extend: "Extend",
+        diagram: "Diagram",
+        custom: "Writing tools"
+      };
+      $("aiTitle").textContent = titleMap[action] || "Result";
       $("aiPanel").hidden = false;
       await renderMarkdownInto($("aiBody"), lastAiRaw);
-      statusEl.textContent = "";
+      setStatusMessage("");
       notifications.notify({
         level: "success",
         title: `${$("aiTitle").textContent} ready`,
@@ -592,7 +802,7 @@ async function runAction(action, extraTemplate = null) {
   } catch (e) {
     if (reqId !== activeRequestId) return;
     const msg = e.name === "AbortError" ? "Cancelled." : e.message;
-    statusEl.textContent = msg;
+    setStatusMessage(msg);
     if (e.name !== "AbortError") {
       notifications.notify({
         level: "error",
@@ -647,9 +857,9 @@ document.addEventListener("keydown", e => {
 });
 
 document.querySelectorAll("[data-nav-commit]").forEach(link => {
-  link.addEventListener("click", () => liveEditor.commit());
+  link.addEventListener("click", () => commitActiveEditor());
 });
-window.addEventListener("pagehide", () => liveEditor.commit());
+window.addEventListener("pagehide", () => commitActiveEditor());
 
 window.addEventListener("storage", e => {
   if (e.key === GLOBAL_KEYS.providers || e.key === GLOBAL_KEYS.backend) {
@@ -664,24 +874,24 @@ $("closeRail").onclick = () => setSidebarOpen(false, false);
 $("railBackdrop").onclick = () => setSidebarOpen(false, false);
 
 const createAndOpenNote = () => {
-  liveEditor.commit();
-  const n = { id: generateId(), body: "", updatedAt: Date.now() };
+  commitActiveEditor();
+  const n = { id: generateId(), title: "", body: "", updatedAt: Date.now() };
   state.notes.unshift(n);
   state.activeNoteId = n.id;
   saveJSON("pn_notes", state.notes);
   saveJSON("pn_active_id", state.activeNoteId);
-  loadActiveNoteIntoUI({ focusEmpty: true });
+  loadActiveNoteIntoUI({ focusEmpty: true, animateSwitch: true });
   if (isMobileViewport()) setSidebarOpen(false, false);
 };
 
 $("newNote").onclick = createAndOpenNote;
-$("mobileNewNote").onclick = createAndOpenNote;
 
 $("duplicateNote").onclick = () => {
-  liveEditor.commit();
+  commitActiveEditor();
   const cur = getActiveNote();
   const copy = {
     id: generateId(),
+    title: cur.title || "",
     body: cur.body ? `${cur.body}` : "",
     updatedAt: Date.now()
   };
@@ -689,22 +899,23 @@ $("duplicateNote").onclick = () => {
   state.activeNoteId = copy.id;
   saveJSON("pn_notes", state.notes);
   saveJSON("pn_active_id", state.activeNoteId);
-  loadActiveNoteIntoUI();
+  loadActiveNoteIntoUI({ animateSwitch: true });
   notifications.notify({
     level: "success",
     title: "Note duplicated",
-    message: `Created a copy of "${deriveTitle(copy.body)}".`
+    message: `Created a copy of "${deriveTitle(copy.body, copy.title)}".`
   });
 };
 
 $("delNote").onclick = () => {
-  liveEditor.commit();
+  commitActiveEditor();
   const cur = getActiveNote();
-  const prevTitle = deriveTitle(cur.body);
+  const prevTitle = deriveTitle(cur.body, cur.title);
   const idx = state.notes.findIndex(n => n.id === state.activeNoteId);
   lastDeleted = { note: structuredClone(cur), index: idx };
 
   if (state.notes.length === 1) {
+    state.notes[0].title = "";
     state.notes[0].body = "";
     state.notes[0].updatedAt = Date.now();
   } else {
@@ -713,7 +924,7 @@ $("delNote").onclick = () => {
   }
   saveJSON("pn_notes", state.notes);
   saveJSON("pn_active_id", state.activeNoteId);
-  loadActiveNoteIntoUI();
+  loadActiveNoteIntoUI({ animateSwitch: true });
 
   notifications.notify({
     level: "info",
@@ -726,22 +937,24 @@ $("delNote").onclick = () => {
       if (!state.notes.some(n => n.id === restored.id)) {
         state.notes.splice(Math.min(lastDeleted.index, state.notes.length), 0, restored);
       } else {
+        state.notes[0].title = restored.title || "";
         state.notes[0].body = restored.body;
         state.notes[0].updatedAt = restored.updatedAt;
       }
       state.activeNoteId = restored.id;
       saveJSON("pn_notes", state.notes);
       saveJSON("pn_active_id", state.activeNoteId);
-      loadActiveNoteIntoUI();
+      loadActiveNoteIntoUI({ animateSwitch: true });
       lastDeleted = null;
     }
   });
 };
 
 $("exportMd").onclick = () => {
-  liveEditor.commit();
-  const text = liveEditor.getValue();
-  const title = deriveTitle(text).replace(/[^\p{L}\p{N}_-]+/gu, "_").toLowerCase() || "note";
+  commitActiveEditor();
+  const cur = getActiveNote();
+  const text = buildExportMarkdown(cur);
+  const title = deriveTitle(cur.body, cur.title).replace(/[^\p{L}\p{N}_-]+/gu, "_").toLowerCase() || "note";
   downloadText(`${title}.md`, text);
   notifications.notify({
     level: "success",
@@ -760,24 +973,112 @@ $("toolbar").addEventListener("click", e => {
   if (btn) liveEditor.applyToolbar(btn);
 });
 
-mobileQuickBarEl?.addEventListener("pointerdown", preventBtnFocusLoss);
-mobileQuickBarEl?.addEventListener("click", e => {
-  const btn = e.target.closest("button");
-  if (btn) liveEditor.applyToolbar(btn);
+/* ---------- Xiaomi Mobile Topbar, Bottom Dock & Sheets ---------- */
+$("mobileBackBtn")?.addEventListener("click", () => setSidebarOpen(true, false));
+$("mobileUndoBtn")?.addEventListener("click", () => mobileEditor.undo());
+$("mobileRedoBtn")?.addEventListener("click", () => mobileEditor.redo());
+$("mobileDoneBtn")?.addEventListener("click", () => {
+  mobileEditor.commit();
+  setMobileDockMode("primary");
+});
+
+mobileBottomDockEl?.addEventListener("pointerdown", preventBtnFocusLoss);
+mobileBottomDockEl?.addEventListener("click", e => {
+  const closeBtn = e.target.closest("[data-close-subbar]");
+  if (closeBtn) {
+    setMobileDockMode("primary");
+    return;
+  }
+
+  const dockBtn = e.target.closest("[data-dock-action]");
+  if (dockBtn) {
+    const action = dockBtn.dataset.dockAction;
+    if (action === "ai") {
+      $("aiWritingDlg")?.showModal();
+      $("aiWritingHeading")?.focus({ preventScroll: true });
+    } else if (action === "templates") {
+      dialogs.openTemplates();
+    } else if (action === "lists") {
+      setMobileDockMode("lists");
+    } else if (action === "diagrams") {
+      $("diagramsDlg")?.showModal();
+      $("diagramsHeading")?.focus({ preventScroll: true });
+    } else if (action === "format") {
+      setMobileDockMode("format");
+    }
+    return;
+  }
+
+  const fmtBtn = e.target.closest("[data-fmt]");
+  if (fmtBtn) {
+    mobileEditor.applyFormat(fmtBtn.dataset.fmt);
+  }
+});
+
+$("closeDiagrams")?.addEventListener("click", () => $("diagramsDlg")?.close());
+$("diagramsDlg")?.addEventListener("click", e => {
+  const btn = e.target.closest("[data-diag-action]");
+  if (!btn) return;
+  const act = btn.dataset.diagAction;
+  $("diagramsDlg").close();
+  if (act === "aiDiagram") {
+    runAction("diagram");
+  } else {
+    mobileEditor.applyFormat(act);
+  }
+});
+
+$("closeAiWriting")?.addEventListener("click", () => $("aiWritingDlg")?.close());
+$("aiPromptInput")?.addEventListener("keydown", e => {
+  const composing = e.isComposing || e.keyCode === 229;
+  if (e.key === "Enter" && composing) {
+    e.preventDefault();
+  }
+});
+$("aiPromptForm")?.addEventListener("submit", e => {
+  e.preventDefault();
+  const q = ($("aiPromptInput")?.value || "").trim();
+  if (!q) {
+    $("aiPromptInput")?.focus();
+    return;
+  }
+  $("aiPromptInput").value = "";
+  $("aiWritingDlg").close();
+  runAction("custom", q);
+});
+$("aiWritingDlg")?.addEventListener("click", e => {
+  const btn = e.target.closest("[data-aiw-action]");
+  if (!btn) return;
+  const act = btn.dataset.aiwAction;
+  $("aiWritingDlg").close();
+  runAction(act);
 });
 
 $("backend").onchange = () => {
   state.selectedBackend = $("backend").value;
   saveJSON("pn_backend", state.selectedBackend);
+  if ($("mobileBackend")) $("mobileBackend").value = state.selectedBackend;
 };
 
-$("cancel").onclick = () => {
+$("mobileBackend")?.addEventListener("change", () => {
+  state.selectedBackend = $("mobileBackend").value;
+  saveJSON("pn_backend", state.selectedBackend);
+  $("backend").value = state.selectedBackend;
+});
+
+const cancelActiveAi = () => {
   const controller = abortController;
   if (!controller) return;
   $("cancel").disabled = true;
-  statusEl.textContent = "Cancelled.";
+  if ($("mobileCancelAi")) $("mobileCancelAi").disabled = true;
+  setStatusMessage("Cancelled.");
   controller.abort();
 };
+
+$("cancel").onclick = cancelActiveAi;
+$("mobileCancelAi")?.addEventListener("click", cancelActiveAi);
+$("mobileAcceptDiff")?.addEventListener("click", () => $("accept").click());
+$("mobileDiscardDiff")?.addEventListener("click", () => $("discard").click());
 
 for (const id of ["pretty", "polish", "summarize", "suggest", "diagram"]) {
   $(id).onclick = () => runAction($(id).dataset.action);
@@ -790,14 +1091,14 @@ $("aiClose").onclick = () => {
 $("aiCopy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(lastAiRaw);
-    statusEl.textContent = "Copied AI output.";
+    setStatusMessage("Copied AI output.");
     notifications.notify({
       level: "success",
       title: "Copied to clipboard",
       message: "AI output copied as Markdown."
     });
   } catch {
-    statusEl.textContent = "Copy failed.";
+    setStatusMessage("Copy failed.");
     notifications.notify({
       level: "error",
       title: "Copy failed",
@@ -808,7 +1109,7 @@ $("aiCopy").onclick = async () => {
 
 $("aiInsert").onclick = () => {
   if (!lastAiRaw) return;
-  liveEditor.commit();
+  commitActiveEditor();
   const cur = getActiveNote();
   const curText = cur.body || "";
   const sep = curText.trim() ? "\n\n" : "";
@@ -816,13 +1117,37 @@ $("aiInsert").onclick = () => {
   cur.updatedAt = Date.now();
   saveJSON("pn_notes", state.notes);
   loadActiveNoteIntoUI();
-  statusEl.textContent = "Appended to note.";
+  setStatusMessage("Appended to note.");
   notifications.notify({
     level: "success",
     title: "Appended to note",
     message: "Inserted AI output at the bottom of the active note."
   });
 };
+
+$("aiReplace")?.addEventListener("click", () => {
+  if (!lastAiRaw) return;
+  commitActiveEditor();
+  const cur = getActiveNote();
+  const prevBody = cur.body || "";
+  cur.body = lastAiRaw + "\n";
+  cur.updatedAt = Date.now();
+  saveJSON("pn_notes", state.notes);
+  loadActiveNoteIntoUI();
+  $("aiPanel").hidden = true;
+  notifications.notify({
+    level: "success",
+    title: "Note replaced",
+    message: "Updated the active note with AI output.",
+    actionLabel: prevBody.trim() ? "Undo" : "",
+    onAction: prevBody.trim() ? () => {
+      cur.body = prevBody;
+      cur.updatedAt = Date.now();
+      saveJSON("pn_notes", state.notes);
+      loadActiveNoteIntoUI();
+    } : null
+  });
+});
 
 $("autoclean").onclick = async () => {
   const btn = $("autoclean");
@@ -861,7 +1186,10 @@ $("autoclean").onclick = async () => {
       setSafeStatus(`Auto cleanup: ${i + 1} / ${allFlags.length}…`);
       const premise = `Original snippet: "${f.origCtx}" -> Edited snippet: "${f.modCtx}"`;
       const out = await raceWithAbort(
-        clf(premise, labels, { hypothesis_template: "This edit is {}." }),
+        clf(premise, labels, {
+          question: "Which description best fits this edit?",
+          hypothesis_template: "This edit is {}."
+        }),
         signal
       );
       checkAborted(signal);
@@ -907,7 +1235,7 @@ $("discard").onclick = () => {
   notifications.notify({
     level: "info",
     title: "Changes discarded",
-    message: "Your original note remains unchanged.",
+    message: "Your original note remains unchanged",
     silentToast: true
   });
 };
@@ -926,9 +1254,21 @@ $("undo").onclick = () => {
   });
 };
 
+const editorFacade = {
+  commit: () => commitActiveEditor(),
+  getValue: () => getActiveBodyMarkdown(),
+  focus: () => {
+    if (!isMobileViewport()) liveEditor.focus();
+  },
+  setValue: (md, opts) => {
+    if (isMobileViewport()) mobileEditor.setNote(getActiveNote(), opts);
+    else liveEditor.setValue(md, opts);
+  }
+};
+
 const dialogs = setupDialogs({
   $,
-  editor: liveEditor,
+  editor: editorFacade,
   state,
   notify: notifications.notify,
   onNoteChanged: loadActiveNoteIntoUI,
@@ -942,5 +1282,6 @@ setupTestTextMenu();
 setupMobileMoreMenu();
 setupDrawerSwipe();
 renderBackendSelect();
+syncActiveViewportEditorMode();
 setSidebarOpen(isMobileViewport() ? false : appearance.getState().sidebarOpen, false);
 loadActiveNoteIntoUI();

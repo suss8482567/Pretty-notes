@@ -62,7 +62,7 @@ try {
 
     <div class="rail-search">
       <span class="search-icon" data-icon="search" aria-hidden="true"></span>
-      <input type="search" id="noteSearch" class="rail-search-input" placeholder="Filter notes…" aria-label="Filter notes">
+      <input type="search" id="noteSearch" class="rail-search-input" placeholder="Filter notes" aria-label="Filter notes">
     </div>
 
     <nav id="noteList" class="rail-list" aria-label="Saved notes"></nav>
@@ -79,7 +79,7 @@ try {
 
   <div class="studio-col">
     <header class="topbar">
-      <div class="topbar-group">
+      <div class="topbar-group hide-mobile">
         <button type="button" id="toggleRail" class="ghost sm icon-btn" aria-label="Toggle notes sidebar" aria-expanded="true" aria-controls="notesRail" title="Toggle notes sidebar (Ctrl+\)">
           <span class="btn-icon" data-icon="sidebar" aria-hidden="true"></span>
         </button>
@@ -89,17 +89,13 @@ try {
         </div>
       </div>
 
-      <div class="topbar-group topbar-actions">
-        <button type="button" id="mobileNewNote" class="sm mobile-topbar-only" title="Create new note" aria-label="Create new note">
-          <span class="btn-icon" data-icon="plus" aria-hidden="true"></span><span>New</span>
-        </button>
-
-        <div class="action-cluster hide-mobile">
-          <button type="button" id="duplicateNote" class="ghost sm icon-btn" title="Duplicate active note" aria-label="Duplicate active note">
+      <div class="topbar-group topbar-actions hide-mobile">
+        <div class="action-cluster">
+          <button type="button" id="duplicateNote" class="ghost sm icon-btn" title="Duplicate note" aria-label="Duplicate active note">
             <span class="btn-icon" data-icon="duplicate" aria-hidden="true"></span>
           </button>
-          <button type="button" id="exportMd" class="ghost sm" title="Download Markdown" aria-label="Export Markdown">
-            <span class="btn-icon" data-icon="download" aria-hidden="true"></span><span class="hide-xs">Export .md</span>
+          <button type="button" id="exportMd" class="ghost sm" title="Export Markdown" aria-label="Export Markdown">
+            <span class="btn-icon" data-icon="download" aria-hidden="true"></span><span class="hide-xs">Export</span>
           </button>
           <button type="button" id="delNote" class="ghost sm danger-ghost" title="Delete note" aria-label="Delete active note">
             <span class="btn-icon" data-icon="trash" aria-hidden="true"></span><span class="hide-xs">Delete</span>
@@ -107,20 +103,37 @@ try {
         </div>
 
         <div class="action-cluster">
-          <button type="button" id="openTestText" class="ghost sm hide-mobile" popovertarget="testTextMenu" aria-haspopup="menu" aria-expanded="false" title="Insert formatted or unformatted test text presets" aria-label="Test Text">
-            <span class="btn-icon" data-icon="flask" aria-hidden="true"></span><span class="hide-xs">Test Text</span>
+          <button type="button" id="openTestText" class="ghost sm" popovertarget="testTextMenu" aria-haspopup="menu" aria-expanded="false" title="Insert formatted or unformatted sample notes" aria-label="Sample notes">
+            <span class="btn-icon" data-icon="flask" aria-hidden="true"></span><span class="hide-xs">Samples</span>
           </button>
-          <button type="button" id="openTemplates" class="ghost sm" title="Browse &amp; run note templates" aria-label="Templates">
+          <button type="button" id="openTemplates" class="ghost sm" title="Browse &amp; run templates" aria-label="Templates">
             <span class="btn-icon" data-icon="layout" aria-hidden="true"></span><span class="hide-sm">Templates</span>
           </button>
-          <a href="../" class="btn-link ghost sm hide-mobile" data-nav-commit="1" title="Switch apps in Workspace" aria-label="Workspace Apps">
+          <a href="../" class="btn-link ghost sm" data-nav-commit="1" title="Switch workspace apps" aria-label="Workspace apps">
             <span class="btn-icon" data-icon="grid" aria-hidden="true"></span><span class="hide-md">Apps</span>
           </a>
-          <a href="../#settings" class="btn-link ghost sm hide-mobile" data-nav-commit="1" title="Global AI, Appearance, Notifications &amp; Storage Settings" aria-label="Global Settings">
+          <a href="../#settings" class="btn-link ghost sm" data-nav-commit="1" title="AI, appearance, notifications &amp; storage settings" aria-label="Settings">
             <span class="btn-icon" data-icon="settings" aria-hidden="true"></span><span class="hide-md">Settings</span>
           </a>
-          <button type="button" id="mobileMoreBtn" class="ghost sm icon-btn mobile-topbar-only" popovertarget="mobileMoreMenu" aria-haspopup="menu" aria-expanded="false" title="More note and workspace actions" aria-label="More actions">
-            <span class="btn-icon" data-icon="more" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <div class="mobile-xiaomi-topbar mobile-topbar-only">
+        <button type="button" id="mobileBackBtn" class="ghost icon-btn mob-top-btn" aria-label="Back to notes list" title="Notes list">
+          <span class="btn-icon" data-icon="arrowLeft" aria-hidden="true"></span>
+        </button>
+        <div class="mob-top-right">
+          <button type="button" id="mobileUndoBtn" class="ghost icon-btn mob-top-btn" aria-label="Undo" title="Undo" disabled>
+            <span class="btn-icon" data-icon="undo" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="mobileRedoBtn" class="ghost icon-btn mob-top-btn" aria-label="Redo" title="Redo" disabled>
+            <span class="btn-icon" data-icon="redo" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="mobileDoneBtn" class="ghost icon-btn mob-top-btn" aria-label="Done editing" title="Done editing" hidden>
+            <span class="btn-icon" data-icon="check" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="mobileMoreBtn" class="ghost icon-btn mob-top-btn" popovertarget="mobileMoreMenu" aria-haspopup="menu" aria-expanded="false" title="More note and workspace actions" aria-label="More actions">
+            <span class="btn-icon" data-icon="moreHorizontal" aria-hidden="true"></span>
           </button>
         </div>
       </div>
@@ -187,12 +200,13 @@ try {
 
     <main>
       <div id="workspace">
-        <div id="noteCanvas" class="pane">
+        <div id="noteCanvas" class="pane" tabindex="-1">
           <div id="noteDocument" class="note-document" aria-label="Note document"></div>
+          <div id="mobileEditorShell" class="mobile-editor-shell" aria-label="Mobile note editor" hidden></div>
         </div>
       </div>
 
-      <section id="review" aria-label="Diff review" hidden>
+      <section id="review" aria-label="Diff review" tabindex="-1" hidden>
         <div class="rev-head">
           <div id="sum"></div>
           <div class="rev-legend">
@@ -204,25 +218,28 @@ try {
         <div class="rev-bar">
           <label class="check-label"><input type="checkbox" id="keepcase"> Keep my capitalisation</label>
           <button type="button" id="autoclean" class="ghost sm">
-            <span class="btn-icon" data-icon="sparkles" aria-hidden="true"></span>Auto cleanup
+            <span class="btn-icon" data-icon="wand" aria-hidden="true"></span>Auto cleanup
           </button>
         </div>
         <div id="diff"></div>
         <ul id="flags"></ul>
       </section>
 
-      <aside id="aiPanel" aria-label="AI output" hidden>
+      <aside id="aiPanel" aria-label="AI result" hidden>
         <div id="aiHead">
-          <span class="btn-icon" data-icon="sparkles" aria-hidden="true"></span>
-          <span id="aiTitle">AI Output</span>
+          <span class="btn-icon" data-icon="aiCrayon" aria-hidden="true"></span>
+          <span id="aiTitle">Result</span>
           <div class="spacer"></div>
           <button type="button" id="aiInsert" class="ghost sm">
-            <span class="btn-icon" data-icon="append" aria-hidden="true"></span>Append to Note
+            <span class="btn-icon" data-icon="append" aria-hidden="true"></span>Append
+          </button>
+          <button type="button" id="aiReplace" class="ghost sm">
+            <span class="btn-icon" data-icon="check" aria-hidden="true"></span>Replace note
           </button>
           <button type="button" id="aiCopy" class="ghost sm">
             <span class="btn-icon" data-icon="copy" aria-hidden="true"></span>Copy
           </button>
-          <button type="button" id="aiClose" class="ghost sm icon-btn" aria-label="Close AI output" title="Close AI output">
+          <button type="button" id="aiClose" class="ghost sm icon-btn" aria-label="Close result" title="Close result">
             <span class="btn-icon" data-icon="x" aria-hidden="true"></span>
           </button>
         </div>
@@ -230,39 +247,115 @@ try {
       </aside>
     </main>
 
-    <div id="mobileQuickBar" class="mobile-quick-bar" role="toolbar" aria-label="Quick insert and indent" hidden>
-      <div class="mqb-scroll">
-        <button type="button" class="ghost sm" data-wrap="**" aria-label="Bold" title="Bold">
-          <span class="btn-icon" data-icon="bold" aria-hidden="true"></span>
+    <div id="mobileBottomDock" class="mobile-bottom-dock mobile-topbar-only" role="toolbar" aria-label="Editor tools">
+      <div id="mobilePrimaryBar" class="mob-primary-bar">
+        <button type="button" class="ghost mob-dock-btn" data-dock-action="ai" aria-label="AI Writing" title="AI Writing">
+          <span class="btn-icon" data-icon="aiCrayon" aria-hidden="true"></span>
         </button>
-        <button type="button" class="ghost sm" data-prefix="h2" aria-label="Heading 2" title="Heading 2">
-          <span class="btn-icon" data-icon="h2" aria-hidden="true"></span>
+        <button type="button" class="ghost mob-dock-btn" data-dock-action="templates" aria-label="Templates" title="Templates">
+          <span class="btn-icon" data-icon="layout" aria-hidden="true"></span>
         </button>
-        <button type="button" class="ghost sm" data-prefix="bullet" aria-label="Bullet list" title="Bullet list">
-          <span class="btn-icon" data-icon="list" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="ghost sm" data-prefix="task" aria-label="Task checklist" title="Task checklist">
+        <button type="button" class="ghost mob-dock-btn" data-dock-action="lists" aria-label="Lists and checklists" title="Lists">
           <span class="btn-icon" data-icon="checklist" aria-hidden="true"></span>
         </button>
-        <button type="button" class="ghost sm" data-prefix="numbered" aria-label="Numbered list" title="Numbered list">
-          <span class="btn-icon" data-icon="numbered" aria-hidden="true"></span>
+        <button type="button" class="ghost mob-dock-btn" data-dock-action="diagrams" aria-label="Diagrams and tables" title="Diagrams &amp; Tables">
+          <span class="btn-icon" data-icon="mindmap" aria-hidden="true"></span>
         </button>
-        <button type="button" class="ghost sm" data-indent="-2" aria-label="Outdent" title="Outdent">
-          <span class="btn-icon" data-icon="outdent" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="ghost sm" data-indent="2" aria-label="Indent" title="Indent">
-          <span class="btn-icon" data-icon="indent" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="ghost sm" data-action-insert="table" aria-label="Insert table" title="Insert table">
-          <span class="btn-icon" data-icon="table" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="ghost sm" data-slash-trigger="1" aria-label="Insert block menu" title="Insert block">
-          <span class="btn-icon" data-icon="slash" aria-hidden="true"></span>
+        <button type="button" class="ghost mob-dock-btn" data-dock-action="format" aria-label="Text formatting" title="Formatting">
+          <span class="btn-icon" data-icon="text" aria-hidden="true"></span>
         </button>
       </div>
-      <button type="button" class="sm mqb-done" data-done-editing="1" aria-label="Finish editing block">
-        <span class="btn-icon" data-icon="check" aria-hidden="true"></span><span>Done</span>
-      </button>
+
+      <div id="mobileListsBar" class="mob-subbar" hidden>
+        <button type="button" class="ghost icon-btn mob-bar-close" data-close-subbar="1" aria-label="Close lists bar" title="Back">
+          <span class="btn-icon" data-icon="x" aria-hidden="true"></span>
+        </button>
+        <div class="mob-subbar-scroll mob-lists-scroll">
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="task" aria-label="Checklist" title="Checklist" aria-pressed="false">
+            <span class="btn-icon" data-icon="checklist" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="bullet" aria-label="Bullet list" title="Bullet list" aria-pressed="false">
+            <span class="btn-icon" data-icon="list" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="numbered" aria-label="Numbered list" title="Numbered list" aria-pressed="false">
+            <span class="btn-icon" data-icon="numbered" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="indentLeft" aria-label="Outdent" title="Outdent">
+            <span class="btn-icon" data-icon="outdent" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="indentRight" aria-label="Indent" title="Indent">
+            <span class="btn-icon" data-icon="indent" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+
+      <div id="mobileFormatBar" class="mob-subbar" hidden>
+        <button type="button" class="ghost icon-btn mob-bar-close" data-close-subbar="1" aria-label="Close formatting bar" title="Back">
+          <span class="btn-icon" data-icon="x" aria-hidden="true"></span>
+        </button>
+        <div class="mob-subbar-scroll mob-format-scroll">
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="highlight" aria-label="Highlight" title="Highlight" aria-pressed="false">
+            <span class="btn-icon" data-icon="highlight" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="h1" aria-label="Heading 1" title="Heading 1" aria-pressed="false">
+            <span class="btn-icon" data-icon="h1" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="h2" aria-label="Heading 2" title="Heading 2" aria-pressed="false">
+            <span class="btn-icon" data-icon="h2" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="h3" aria-label="Heading 3" title="Heading 3" aria-pressed="false">
+            <span class="btn-icon" data-icon="h3" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="bold" aria-label="Bold" title="Bold" aria-pressed="false">
+            <span class="btn-icon" data-icon="bold" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="italic" aria-label="Italic" title="Italic" aria-pressed="false">
+            <span class="btn-icon" data-icon="italic" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="underline" aria-label="Underline" title="Underline" aria-pressed="false">
+            <span class="btn-icon" data-icon="underline" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="strike" aria-label="Strikethrough" title="Strikethrough" aria-pressed="false">
+            <span class="btn-icon" data-icon="strike" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="bullet" aria-label="Bullet list" title="Bullet list" aria-pressed="false">
+            <span class="btn-icon" data-icon="list" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="numbered" aria-label="Numbered list" title="Numbered list" aria-pressed="false">
+            <span class="btn-icon" data-icon="numbered" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="divider" aria-label="Horizontal divider" title="Horizontal divider">
+            <span class="btn-icon" data-icon="divider" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="quote" aria-label="Blockquote" title="Quote" aria-pressed="false">
+            <span class="btn-icon" data-icon="quote" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="alignLeft" aria-label="Align left" title="Align left" aria-pressed="false">
+            <span class="btn-icon" data-icon="alignLeft" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="alignCenter" aria-label="Align center" title="Align center" aria-pressed="false">
+            <span class="btn-icon" data-icon="alignCenter" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="alignRight" aria-label="Align right" title="Align right" aria-pressed="false">
+            <span class="btn-icon" data-icon="alignRight" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="indentRight" aria-label="Shift paragraph right" title="Shift paragraph right">
+            <span class="btn-icon" data-icon="indent" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ghost mob-fmt-btn" data-fmt="indentLeft" aria-label="Shift paragraph left" title="Shift paragraph left">
+            <span class="btn-icon" data-icon="outdent" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+
+      <div id="mobileActionBar" class="mob-action-bar" hidden>
+        <span id="mobileActionStatus" class="mob-action-status muted" role="status" aria-live="polite"></span>
+        <div class="mob-action-btns">
+          <button type="button" id="mobileCancelAi" class="ghost sm danger-ghost" hidden>Cancel</button>
+          <button type="button" id="mobileDiscardDiff" class="ghost sm" hidden>Discard</button>
+          <button type="button" id="mobileAcceptDiff" class="sm" hidden>Accept</button>
+        </div>
+      </div>
     </div>
 
     <footer class="aidock">
@@ -272,7 +365,7 @@ try {
       </div>
       <div class="dock-actions">
         <button type="button" id="pretty" data-action="pretty" title="Structure into clean Markdown while keeping every word">
-          <span class="btn-icon" data-icon="sparkles" aria-hidden="true"></span>Pretty
+          <span class="btn-icon" data-icon="aiCrayon" aria-hidden="true"></span>Pretty
         </button>
         <button type="button" id="polish" class="ghost sm" data-action="polish" title="Fix grammar, typos, and clarity with diff review">
           <span class="btn-icon" data-icon="wand" aria-hidden="true"></span>Polish
@@ -305,52 +398,55 @@ try {
 </div>
 
 <div id="mobileMoreMenu" popover="auto" role="menu" aria-label="Note and workspace actions">
+  <button type="button" class="ghost more-menu-item" role="menuitem" data-more-action="new-note">
+    <span class="btn-icon" data-icon="plus" aria-hidden="true"></span><span>New note</span>
+  </button>
   <button type="button" class="ghost more-menu-item" role="menuitem" data-more-action="test-text">
-    <span class="btn-icon" data-icon="flask" aria-hidden="true"></span><span>Load Test Text…</span>
+    <span class="btn-icon" data-icon="flask" aria-hidden="true"></span><span>Sample notes</span>
   </button>
   <button type="button" class="ghost more-menu-item" role="menuitem" data-more-action="duplicate">
-    <span class="btn-icon" data-icon="duplicate" aria-hidden="true"></span><span>Duplicate Note</span>
+    <span class="btn-icon" data-icon="duplicate" aria-hidden="true"></span><span>Duplicate note</span>
   </button>
   <button type="button" class="ghost more-menu-item" role="menuitem" data-more-action="export">
-    <span class="btn-icon" data-icon="download" aria-hidden="true"></span><span>Export Markdown (.md)</span>
+    <span class="btn-icon" data-icon="download" aria-hidden="true"></span><span>Export Markdown</span>
   </button>
   <button type="button" class="ghost more-menu-item danger-ghost" role="menuitem" data-more-action="delete">
-    <span class="btn-icon" data-icon="trash" aria-hidden="true"></span><span>Delete Note</span>
+    <span class="btn-icon" data-icon="trash" aria-hidden="true"></span><span>Delete note</span>
   </button>
   <div class="more-menu-sep" role="separator"></div>
   <a href="../" class="btn-link ghost more-menu-item" role="menuitem" data-nav-commit="1">
-    <span class="btn-icon" data-icon="grid" aria-hidden="true"></span><span>Workspace Apps</span>
+    <span class="btn-icon" data-icon="grid" aria-hidden="true"></span><span>Workspace apps</span>
   </a>
   <a href="../#settings" class="btn-link ghost more-menu-item" role="menuitem" data-nav-commit="1">
-    <span class="btn-icon" data-icon="settings" aria-hidden="true"></span><span>Global Settings</span>
+    <span class="btn-icon" data-icon="settings" aria-hidden="true"></span><span>Settings</span>
   </a>
 </div>
 
 <div id="testTextMenu" popover="auto" aria-labelledby="testTextHeading">
   <div class="tt-head">
-    <strong id="testTextHeading">Load Test Text</strong>
+    <strong id="testTextHeading">Sample notes</strong>
     <label class="check-label tt-toggle">
       <input type="checkbox" id="testTextNewNote">
       <span>Open in new note</span>
     </label>
   </div>
-  <div id="testTextList" role="menu" aria-label="Test text presets"></div>
+  <div id="testTextList" role="menu" aria-label="Sample note presets"></div>
 </div>
 
 <dialog id="templatesDlg" closedby="any" aria-labelledby="templatesHeading">
   <div class="dlg-head">
     <div class="row">
       <span class="btn-icon" data-icon="layout" aria-hidden="true"></span>
-      <h2 id="templatesHeading">Note Templates</h2>
+      <h2 id="templatesHeading">Templates</h2>
     </div>
     <div class="row">
       <button type="button" id="suggestTplBtn" class="ghost sm">
-        <span class="btn-icon" data-icon="sparkles" aria-hidden="true"></span>AI Suggest
+        <span class="btn-icon" data-icon="lightbulb" aria-hidden="true"></span>Match note
       </button>
       <button type="button" id="saveTplBtn" class="ghost sm">
-        <span class="btn-icon" data-icon="plus" aria-hidden="true"></span>Save Current
+        <span class="btn-icon" data-icon="plus" aria-hidden="true"></span>Save template
       </button>
-      <button type="button" id="closeTemplates" class="ghost sm icon-btn" aria-label="Close Note Templates">
+      <button type="button" id="closeTemplates" class="ghost sm icon-btn" aria-label="Close templates">
         <span class="btn-icon" data-icon="x" aria-hidden="true"></span>
       </button>
     </div>
@@ -358,6 +454,105 @@ try {
   <div class="dlg-body">
     <div id="tplStatus" class="muted mb-sm" role="status" aria-live="polite"></div>
     <div id="tplList" class="grid"></div>
+  </div>
+</dialog>
+
+<dialog id="diagramsDlg" closedby="any" aria-labelledby="diagramsHeading">
+  <div class="aiw-sheet-head">
+    <h2 id="diagramsHeading" tabindex="-1">Insert diagram or table</h2>
+    <button type="button" id="closeDiagrams" class="ghost icon-btn aiw-close" aria-label="Close diagrams">
+      <span class="btn-icon" data-icon="x" aria-hidden="true"></span>
+    </button>
+  </div>
+  <div class="aiw-sheet-body">
+    <div class="mob-sheet-list">
+      <button type="button" class="ghost mob-sheet-row" data-diag-action="insertTable">
+        <span class="btn-icon" data-icon="table" aria-hidden="true"></span>
+        <span class="mob-sheet-text">
+          <strong>Interactive table</strong>
+          <span>Editable grid with columns, alignment &amp; rows</span>
+        </span>
+      </button>
+      <button type="button" class="ghost mob-sheet-row" data-diag-action="insertMindmap">
+        <span class="btn-icon" data-icon="mindmap" aria-hidden="true"></span>
+        <span class="mob-sheet-text">
+          <strong>Mindmap diagram</strong>
+          <span>Visual topic branches baked right into your note</span>
+        </span>
+      </button>
+      <button type="button" class="ghost mob-sheet-row" data-diag-action="insertChart">
+        <span class="btn-icon" data-icon="chart" aria-hidden="true"></span>
+        <span class="mob-sheet-text">
+          <strong>Pie chart</strong>
+          <span>Proportional breakdown chart</span>
+        </span>
+      </button>
+      <button type="button" class="ghost mob-sheet-row" data-diag-action="aiDiagram">
+        <span class="btn-icon" data-icon="wand" aria-hidden="true"></span>
+        <span class="mob-sheet-text">
+          <strong>Generate diagram</strong>
+          <span>Turn your current note into a Mermaid diagram</span>
+        </span>
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="aiWritingDlg" closedby="any" aria-labelledby="aiWritingHeading">
+  <div class="aiw-sheet-head">
+    <select id="mobileBackend" class="aiw-backend" title="Choose AI model or external provider" aria-label="AI provider"></select>
+    <h2 id="aiWritingHeading" tabindex="-1">Writing tools</h2>
+    <button type="button" id="closeAiWriting" class="ghost icon-btn aiw-close" aria-label="Close writing tools">
+      <span class="btn-icon" data-icon="x" aria-hidden="true"></span>
+    </button>
+  </div>
+  <div class="aiw-sheet-body">
+    <form id="aiPromptForm" class="aiw-prompt-form">
+      <span class="btn-icon aiw-prompt-icon" data-icon="aiCrayon" aria-hidden="true"></span>
+      <input type="text" id="aiPromptInput" class="aiw-prompt-input" placeholder="Describe an edit" aria-label="Describe an edit">
+      <button type="submit" id="aiPromptSubmit" class="ghost icon-btn aiw-prompt-send" aria-label="Run custom prompt">
+        <span class="btn-icon" data-icon="send" aria-hidden="true"></span>
+      </button>
+    </form>
+
+    <div class="aiw-quick-grid">
+      <button type="button" class="ghost aiw-quick-btn" data-aiw-action="pretty">
+        <span class="btn-icon" data-icon="aiCrayon" aria-hidden="true"></span>
+        <span>Pretty</span>
+      </button>
+      <button type="button" class="ghost aiw-quick-btn" data-aiw-action="summary">
+        <span class="btn-icon" data-icon="summary" aria-hidden="true"></span>
+        <span>Summarize</span>
+      </button>
+      <button type="button" class="ghost aiw-quick-btn" data-aiw-action="proofread">
+        <span class="btn-icon" data-icon="proofread" aria-hidden="true"></span>
+        <span>Proofread</span>
+      </button>
+      <button type="button" class="ghost aiw-quick-btn" data-aiw-action="extend">
+        <span class="btn-icon" data-icon="extend" aria-hidden="true"></span>
+        <span>Extend</span>
+      </button>
+    </div>
+
+    <div class="aiw-section-label">Polish</div>
+    <div class="aiw-polish-list">
+      <button type="button" class="ghost aiw-polish-row" data-aiw-action="polishGeneral">
+        <span class="btn-icon" data-icon="edit" aria-hidden="true"></span>
+        <span>General</span>
+      </button>
+      <button type="button" class="ghost aiw-polish-row" data-aiw-action="polishProfessional">
+        <span class="btn-icon" data-icon="glasses" aria-hidden="true"></span>
+        <span>Professional</span>
+      </button>
+      <button type="button" class="ghost aiw-polish-row" data-aiw-action="polishSimple">
+        <span class="btn-icon" data-icon="extend" aria-hidden="true"></span>
+        <span>Simple</span>
+      </button>
+      <button type="button" class="ghost aiw-polish-row" data-aiw-action="polishFriendly">
+        <span class="btn-icon" data-icon="smile" aria-hidden="true"></span>
+        <span>Friendly</span>
+      </button>
+    </div>
   </div>
 </dialog>
 

@@ -1,4 +1,4 @@
-import { CLASSIFIER_ID, WEBGPU_MODELS } from "./ai-constants.js";
+import { CLASSIFIER_ID, CLASSIFIER_LABEL, WEBGPU_MODELS } from "./ai-constants.js";
 import { GLOBAL_KEYS, loadDownloadedModelsState, removeDownloadedModelRecord } from "./storage.js";
 
 const KEY_CATALOG = {
@@ -98,7 +98,7 @@ export function getKnownModelCatalog() {
     {
       id: CLASSIFIER_ID,
       key: "classifier",
-      label: "Zero-shot Router",
+      label: CLASSIFIER_LABEL,
       kind: "classifier"
     }
   ];

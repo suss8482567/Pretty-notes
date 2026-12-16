@@ -20,7 +20,7 @@ export function setupDialogs({
     if (!row) {
       row = document.createElement("form");
       row.id = "saveTplForm";
-      row.className = "row card mb-sm";
+      row.className = "row save-tpl-row mb-sm";
       row.hidden = true;
       row.innerHTML = `
         <input type="text" id="saveTplName" class="field-grow" placeholder="Template name" aria-label="Template name" required>
@@ -77,8 +77,8 @@ export function setupDialogs({
             ${score >= 0.2 ? `<span class="match-note tabular">${Math.round(score * 100)}% match</span>` : ""}
           </div>
           <div class="row">
-            <button type="button" class="ghost sm tpl-insert" aria-label="Insert empty ${esc(t.name)} template">Insert Empty</button>
-            <button type="button" class="sm tpl-org" aria-label="AI Organize Note with ${esc(t.name)}">AI Organize Note</button>
+            <button type="button" class="ghost sm tpl-insert" aria-label="New note from ${esc(t.name)}">New note</button>
+            <button type="button" class="ghost sm tpl-org" aria-label="Organize note with ${esc(t.name)}">Organize note</button>
             ${t.custom ? `<button type="button" class="ghost sm danger-ghost tpl-del" aria-label="Delete template ${esc(t.name)}">Delete</button>` : ""}
           </div>
         </div>
@@ -105,7 +105,7 @@ export function setupDialogs({
         notify?.({
           level: "success",
           title: "Template inserted",
-          message: `Created note from "${t.name}".`
+          message: `Created note from "${t.name}"`
         });
       };
 
@@ -142,7 +142,7 @@ export function setupDialogs({
     editor.commit();
     const body = editor.getValue().trim();
     if (!body) {
-      $("tplStatus").textContent = "Write some note text first to save it as a template.";
+      $("tplStatus").textContent = "Write some text first to save it as a template";
       return;
     }
     const row = ensureSaveTplRow();
@@ -156,7 +156,7 @@ export function setupDialogs({
     editor.commit();
     const text = editor.getValue().trim();
     if (!text) {
-      $("tplStatus").textContent = "Write some note text first so AI can match a template.";
+      $("tplStatus").textContent = "Write some text first to match a template";
       return;
     }
     const btn = $("suggestTplBtn");
@@ -168,13 +168,16 @@ export function setupDialogs({
       });
       const all = [...BUILTIN_TEMPLATES, ...state.customTemplates];
       const labels = all.map(t => t.desc || t.name);
-      const out = await clf(text.slice(0, 1200), labels, { hypothesis_template: "This note is about {}." });
+      const out = await clf(text.slice(0, 2000), labels, {
+        question: "Which template or category best matches this note?",
+        hypothesis_template: "This note is about {}."
+      });
       recommendedIds = new Map();
       out.labels.forEach((lbl, idx) => {
         const match = all.find(t => (t.desc || t.name) === lbl);
         if (match) recommendedIds.set(match.id, out.scores[idx]);
       });
-      $("tplStatus").textContent = "Top matching templates moved to the top.";
+      $("tplStatus").textContent = "Best matches moved to the top";
       renderTemplatesList();
     } catch (e) {
       $("tplStatus").textContent = e.message;

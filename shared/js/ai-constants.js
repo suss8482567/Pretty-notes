@@ -16,7 +16,28 @@ export const WEBGPU_BACKEND_OPTIONS = [
   { value: "lfm3", label: "LFM3 1.7B (WebGPU)" }
 ];
 
-export const CLASSIFIER_ID = "Tamarillo/zeroshot-policy-guard-small";
+export const CLASSIFIER_ID = "onnx-community/laya-multilingual-ONNX";
+export const CLASSIFIER_LABEL = "Laya Multilingual Router";
+
+export const LFM3_SUPPORTED_LANGUAGES = [
+  "English",
+  "Arabic",
+  "Chinese",
+  "French",
+  "German",
+  "Italian",
+  "Japanese",
+  "Korean",
+  "Portuguese",
+  "Spanish",
+  "Vietnamese",
+  "Thai",
+  "Indonesian",
+  "Hindi",
+  "Russian",
+  "Polish"
+];
+export const LFM3_OTHER_LANGUAGE_OPTION = "Other";
 
 export const DEFAULT_PROVIDERS = {
   groq:       { name: "Groq (Cloud)",       baseUrl: "https://api.groq.com/openai/v1",       apiKey: "", model: "llama-3.3-70b-versatile", needsKey: true },

@@ -2,82 +2,87 @@ export const TEST_TEXT_PRESETS = [
   {
     id: "unformatted-text",
     name: "Unformatted text only",
-    desc: "Plain unformatted prose paragraphs with no headings, lists, or tables.",
-    body: `we spent three hours reviewing customer feedback from the autumn release and the clearest pattern across interviews was onboarding friction most new writers understood the editor within two minutes once they saw an example note yet nearly half hesitated when staring at a blank screen they were unsure whether to paste rough thoughts first or format manually from the start
+    desc: "Plain unformatted prose sharing the same facts as Formatted text only.",
+    body: `why quiet tools build writer trust
 
-another recurring theme was trust in automated cleanup people actually like automated formatting when it keeps their wording intact they immediately notice when a tool quietly rewrites names phrasing or domain terminology so showing exact word changes before saving makes a major difference in confidence especially for bilingual teams working across english french and spanish notes
+we spent three hours reviewing customer feedback from the autumn release and the clearest pattern across interviews was onboarding friction nearly half of new writers hesitated when staring at a blank screen yet trying a sample note got them writing within two minutes
 
-finally several respondents asked for calmer reading typography when reviewing longer drafts on desktop screens narrower line lengths around seventy characters and warm low glare surfaces reduced eye fatigue compared to wide stark white panes`
+fidelity builds confidence
+
+when automated tools clean up messy notes preserving the authors exact phrasing matters more than chasing clever synonyms people immediately notice when a tool quietly replaces names technical terms or bilingual phrases across english french and spanish notes even small substitutions erode trust faster than leaving a typo behind good editing software acts like a careful typesetter it clarifies hierarchy and rhythm without rewriting what you meant to say
+
+reading comfort and measure
+
+several respondents asked for calmer reading typography when reviewing longer drafts on desktop screens setting line lengths between sixty five and seventy five characters pairing tabular nums metadata and using warm low glare surfaces supported sustained focus far better than wide stark white panes`
   },
   {
     id: "unformatted-all",
     name: "Unformatted all modes",
-    desc: "Raw messy notes combining implied sections, tasks, tabular metrics, code, and a workflow.",
-    body: `q4 release readiness sync nov 18 attendees maya liam sora
+    desc: "Raw unformatted notes containing the exact same data as Formatted all modes.",
+    body: `q4 release readiness spec
 
-overview we are moving pretty notes out of prototype into general release next tuesday primary goal is zero data loss offline reliability and crisp rendering across light and dark palettes
+nov 18 sync with maya liam and sora we are moving pretty notes from prototype into general release next tuesday focusing on zero data loss offline reliability and crisp rendering across paper slate and contrast palettes every client side key stays strictly in localstorage and word level lcs diffing verifies every edit before saving
 
-action items maya finish safari dialog light dismiss test by wednesday liam audit mermaid foreignobject sanitization before thursday sora verify webgpu fallback message on firefox and mobile safari
+launch checklist done bake live markdown and mermaid rendering directly into the note surface maya done verify word fidelity lcs diff review and four paired test text presets sora todo audit mermaid foreignobject sanitization and safari dialog light dismiss liam
 
-latency and size metrics browser desktop chrome webgpu 420ms cold load 85mb memory external groq llama 3.3 610ms average local ollama qwen3 4b 1.4s average
+release pipeline step 1 run unit tests with npx tsx test step 2 run typescript lint check and production vite build step 3 verify desktop and mobile viewports in headless chromium and deploy static bundle notes works offline via local webgpu or local servers ollama and llama server also supports groq and openrouter external providers with user owned keys
 
-release pipeline steps start with running unit tests then run typescript check and production vite build next launch headless browser verification capture desktop and mobile screenshots and finally deploy static bundle
+runtime latency comparison desktop webgpu model qwen3 0.6b or 1.7b average speed 420ms cold load memory or notes 85mb cache local ollama model qwen3 4b average speed 1.4s average memory or notes requires ollama origins external groq model llama 3.3 70b versatile average speed 610ms average memory or notes cloud openai compatible
 
-note from security lead always sanitize mermaid svg output with foreignobject enabled and keep localstorage keys strictly client side
+sanitization helper export function sanitizeSvg taking DOMPurify and svg returning DOMPurify sanitize svg with svg svgFilters and html profiles plus foreignObject tag xmlns attribute and foreignobject html integration point enabled
 
-sample config snippet fetch baseurl slash chat slash completions method post headers authorization bearer token`
+architecture and content mix pretty notes branches into input meaning raw text formatted markdown and paired test presets processing meaning webgpu router external providers and lcs diff repair and output meaning live preview mermaid svg and markdown export effort breakdown prose and diff 45 percent lists and tasks 25 percent tables and code 15 percent mermaid and checks 15 percent`
   },
   {
     id: "formatted-text",
     name: "Formatted text only",
-    desc: "Structured Markdown prose with headings, emphasis, inline code, and blockquotes (no lists or tables).",
-    body: `# On Calm Writing Tools
+    desc: "Canonical Markdown prose using the exact same facts as Unformatted text only.",
+    body: `# Why Quiet Tools Build Writer Trust
 
-Software built for thinking should stay out of the way until structure is genuinely needed. A quiet surface invites rough drafts, while deliberate typography makes reviewing those drafts feel effortless.
+We spent three hours reviewing customer feedback from the autumn release, and the clearest pattern across interviews was onboarding friction. Nearly half of new writers hesitated when staring at a blank screen, yet trying a sample note got them writing within two minutes.
 
-## Why Fidelity Matters
+## Fidelity Builds Confidence
 
-When automated tools tidy up messy notes, **preserving the author's exact voice** matters more than chasing clever phrasing. Even small substitutions—changing a product term, flattening a regional idiom, or dropping a qualifier—erode trust faster than leaving a typo behind.
+When automated tools clean up messy notes, **preserving the author's exact phrasing** matters more than chasing clever synonyms. People immediately notice when a tool quietly replaces names, technical terms, or bilingual phrases across English, French, and Spanish notes—even small substitutions erode trust faster than leaving a typo behind.
 
 > Good editing software acts like a careful typesetter: it clarifies hierarchy and rhythm without rewriting what you meant to say.
 
 ### Reading Comfort and Measure
 
-Long-form notes read best when lines settle between *sixty-five and seventy-five characters*. Combined with steady ` + "`tabular-nums`" + ` metadata and restrained surface contrast, the page supports sustained focus rather than competing for attention.`
+Several respondents asked for calmer reading typography when reviewing longer drafts on desktop screens. Setting line lengths between *sixty-five and seventy-five characters*, pairing \`tabular-nums\` metadata, and using warm, low-glare surfaces supported sustained focus far better than wide, stark white panes.`
   },
   {
     id: "formatted-all",
     name: "Formatted all modes",
-    desc: "Complete Markdown showcase with tables, checklists, lists, code, quotes, and Mermaid diagrams.",
-    body: `# Product Architecture & Launch Spec
+    desc: "Canonical multi-mode Markdown sharing the exact same data as Unformatted all modes.",
+    body: `# Q4 Release Readiness Spec
 
-A complete multi-mode note covering prose, **interactive checklists**, structured tables, fenced code, and live Mermaid diagrams baked directly into the document.
+Nov 18 sync with Maya, Liam, and Sora: we are moving Pretty notes from prototype into general release next Tuesday, focusing on **zero data loss**, offline reliability, and crisp rendering across Paper, Slate, and Contrast palettes.
 
-> Every block renders inline where you read it—click any section to inspect or edit its Markdown source directly.
+> Every client-side key stays strictly in \`localStorage\`, and word-level LCS diffing verifies every edit before saving.
 
 ## Launch Checklist
 
-- [x] Bake live Markdown and Mermaid rendering directly into the note surface
-- [x] Add four Test Text presets covering formatted and unformatted modes
-- [ ] Run end-to-end verification across desktop and mobile viewports
+- [x] Bake live Markdown and Mermaid rendering directly into the note surface (Maya)
+- [x] Verify word-fidelity LCS diff review and four paired Test Text presets (Sora)
+- [ ] Audit Mermaid \`foreignObject\` sanitization and Safari dialog light dismiss (Liam)
 
-## Key Principles
+## Release Pipeline
 
-1. **Zero silent rewrites:** Keep original words verifiable via word-level LCS diffing.
-2. **Local-first storage:** Notes, custom templates, and appearance preferences stay in \`localStorage\`.
-3. **Accessible primitives:** Native dialogs, top-layer popovers, and roving toolbar focus.
+1. Run unit tests with \`npx tsx --test\`.
+2. Run TypeScript lint check and production Vite build.
+3. Verify desktop and mobile viewports in headless Chromium and deploy static bundle.
 
-- Works offline with WebGPU models or locally via Ollama and \`llama.cpp\`
-- Supports \`Paper\`, \`Slate\`, and \`Contrast\` palettes in light and dark schemes
+- Works offline via local WebGPU or local servers (Ollama and \`llama-server\`)
+- Supports Groq and OpenRouter external providers with user-owned keys
 
-## Mode Comparison
+## Runtime Latency Comparison
 
-| Mode | Formatting | Best Use Case |
-| --- | --- | --- |
-| Unformatted text only | None (prose) | Testing cleanup on raw paragraphs |
-| Unformatted all modes | None (mixed) | Stress-testing tables, tasks, and structure extraction |
-| Formatted text only | Headings & quotes | Testing long-form typography and reading width |
-| Formatted all modes | Full Markdown + Mermaid | Verifying every rendered block type |
+| Runtime | Model | Average Speed | Memory / Notes |
+| --- | --- | --- | --- |
+| Desktop WebGPU | Qwen3 0.6B / 1.7B | 420ms cold load | 85MB cache |
+| Local Ollama | \`qwen3:4b\` | 1.4s average | Requires \`OLLAMA_ORIGINS\` |
+| External Groq | \`llama-3.3-70b-versatile\` | 610ms average | Cloud OpenAI-compatible |
 
 ## Sanitization Helper
 
@@ -94,7 +99,7 @@ export function sanitizeSvg(DOMPurify, svg) {
 
 ---
 
-## System Flow & Topic Map
+## Architecture & Content Mix
 
 \`\`\`mermaid
 mindmap
@@ -102,23 +107,23 @@ mindmap
     Input
       Raw Text
       Formatted Markdown
-      Test Presets
+      Paired Test Presets
     Processing
       WebGPU Router
       External Providers
       LCS Diff Repair
     Output
-      Baked-in Preview
+      Live Preview
       Mermaid SVG
       Markdown Export
 \`\`\`
 
 \`\`\`mermaid
-pie title Note Content Distribution
-  "Prose & Headings" : 45
-  "Lists & Checklists" : 25
+pie title Effort Breakdown
+  "Prose & Diff" : 45
+  "Lists & Tasks" : 25
   "Tables & Code" : 15
-  "Mermaid Diagrams" : 15
+  "Mermaid & Checks" : 15
 \`\`\`
 `
   }

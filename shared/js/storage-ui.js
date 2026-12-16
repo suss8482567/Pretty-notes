@@ -84,7 +84,7 @@ export function mountStorageSettings({
       : `<p class="muted m0">No keys stored in <code>localStorage</code> yet.</p>`;
 
     container.innerHTML = `
-      <div class="card grid">
+      <div class="storage-group grid">
         <div class="row row-between">
           <div>
             <strong>Downloaded In-Browser AI Models (${downloadedCount} / ${modelReport.models.length})</strong>
@@ -97,7 +97,7 @@ export function mountStorageSettings({
         <div class="storage-list">${modelsHtml}</div>
       </div>
 
-      <div class="card grid">
+      <div class="storage-group grid">
         <div class="row row-between">
           <div>
             <strong>Local Storage Across Apps (${ls.totalKeys} keys · ${esc(formatBytes(ls.totalBytes))})</strong>

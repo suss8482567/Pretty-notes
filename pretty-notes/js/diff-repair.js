@@ -1,6 +1,8 @@
 export const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
-export const mask = s => s.replace(/^([ \t]*```)([\w+#.-]+)/gm, (_, a, b) => a + " ".repeat(b.length));
+export const mask = s => s
+  .replace(/^([ \t]*```)([\w+#.-]+)/gm, (_, a, b) => a + " ".repeat(b.length))
+  .replace(/<\/?(?:u|b|strong|i|em|s|del|mark|p|div|h[1-6]|blockquote|hr)(?:\s+(?:align="(?:left|center|right)"|data-indent="\d+"))*\s*\/?>/gi, tag => " ".repeat(tag.length));
 
 export const stripAccentsQuotes = s => s.normalize("NFD").replace(/\p{M}|['’]/gu, "");
 

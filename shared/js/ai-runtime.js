@@ -1,8 +1,17 @@
-import { CLASSIFIER_ID, TF, WEBGPU_MODELS } from "./ai-constants.js";
+import {
+  CLASSIFIER_ID,
+  CLASSIFIER_LABEL,
+  LFM3_OTHER_LANGUAGE_OPTION,
+  LFM3_SUPPORTED_LANGUAGES,
+  TF,
+  WEBGPU_MODELS
+} from "./ai-constants.js";
+import { createLayaRunner } from "./laya-router.js";
 import { recordDownloadedModel } from "./storage.js";
 
 let classifierInstance = null;
 let classifierPromise = null;
+let classifierDtype = "fp16";
 let activeGen = null;
 const genLoadPromises = new Map();
 let tfPromise = null;
@@ -105,7 +114,13 @@ function createInterruptibleStoppingCriteria(T, signal) {
 export async function loadClassifier(onStatus, signal = null) {
   checkAborted(signal);
   if (classifierInstance) {
-    recordDownloadedModel({ id: CLASSIFIER_ID, key: "classifier", label: "Zero-shot Router", kind: "classifier", dtype: "q8" });
+    recordDownloadedModel({
+      id: CLASSIFIER_ID,
+      key: "classifier",
+      label: CLASSIFIER_LABEL,
+      kind: "classifier",
+      dtype: classifierDtype
+    });
     return classifierInstance;
   }
 
@@ -116,19 +131,71 @@ export async function loadClassifier(onStatus, signal = null) {
   if (!classifierPromise) {
     const tracker = makeProgressTracker("Downloading decision model", msg => safeStatus(msg), signal);
     classifierPromise = (async () => {
-      safeStatus("Loading decision model…");
+      safeStatus("Loading Laya decision model…");
       const T = await getTF();
-      const clf = await T.pipeline("zero-shot-classification", CLASSIFIER_ID, {
-        dtype: "q8",
+
+      let hasGpu = false;
+      let hasF16 = false;
+      if (navigator.gpu) {
+        try {
+          const adapter = await navigator.gpu.requestAdapter();
+          hasGpu = Boolean(adapter);
+          hasF16 = Boolean(adapter?.features.has("shader-f16"));
+        } catch {
+          hasGpu = false;
+        }
+      }
+
+      const candidates = hasGpu
+        ? (hasF16
+            ? [
+                { device: "webgpu", dtype: "fp16" },
+                { device: "webgpu", dtype: "fp32" },
+                { device: "wasm", dtype: "fp32" }
+              ]
+            : [
+                { device: "webgpu", dtype: "fp32" },
+                { device: "wasm", dtype: "fp32" }
+              ])
+        : [{ device: "wasm", dtype: "fp32" }];
+
+      const config = await T.AutoConfig.from_pretrained(CLASSIFIER_ID);
+      const tokenizer = await T.AutoTokenizer.from_pretrained(CLASSIFIER_ID, {
         progress_callback: tracker.callback
       });
+
+      let model;
+      let usedDtype = candidates[0].dtype;
+      for (let i = 0; i < candidates.length; i++) {
+        try {
+          usedDtype = candidates[i].dtype;
+          model = await T.AutoModel.from_pretrained(CLASSIFIER_ID, {
+            config,
+            dtype: candidates[i].dtype,
+            device: candidates[i].device,
+            progress_callback: tracker.callback
+          });
+          break;
+        } catch (e) {
+          if (i === candidates.length - 1) throw e;
+        }
+      }
+
+      const clf = createLayaRunner({
+        model,
+        tokenizer,
+        config,
+        Tensor: T.Tensor
+      });
+      classifierDtype = usedDtype;
+
       const stats = tracker.getStats();
       recordDownloadedModel({
         id: CLASSIFIER_ID,
         key: "classifier",
-        label: "Zero-shot Router",
+        label: CLASSIFIER_LABEL,
         kind: "classifier",
-        dtype: "q8",
+        dtype: usedDtype,
         ...stats
       });
       classifierInstance = clf;
@@ -292,50 +359,75 @@ export async function loadGen(key, signal, onStatus) {
   return raceWithAbort(task, signal);
 }
 
-export async function routeModel(text, signal, onStatus) {
-  const sample = text.slice(0, 1200);
-  let supportsLFM3;
-
-  if (/[ăășțĂȘȚ]|\p{Script=Greek}|\p{Script=Hebrew}|\p{Script=Bengali}/u.test(sample)) {
-    supportsLFM3 = false;
-  } else if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Arabic}\p{Script=Thai}\p{Script=Devanagari}]/u.test(sample)) {
-    supportsLFM3 = true;
-  }
-
-  const clf = await loadClassifier(onStatus, signal);
-  checkAborted(signal);
-  if (!signal?.aborted) onStatus?.("Routing input…");
-
-  if (supportsLFM3 === undefined) {
-    const langLabels = [
-      "written in English, Spanish, French, German, Italian, Portuguese, Polish, or Russian",
-      "written in Vietnamese or Indonesian",
-      "written in Romanian, Turkish, Dutch, Ukrainian, Swedish, Czech, Hungarian, or another language"
-    ];
-    const langRes = await raceWithAbort(
-      clf(sample, langLabels, { hypothesis_template: "This note is {}." }),
-      signal
-    );
-    checkAborted(signal);
-    supportsLFM3 = langRes.labels[0] !== langLabels[2] && langRes.scores[0] >= 0.58;
-  }
-
+export function buildAutoRoutingQuestions() {
+  const langOptions = [...LFM3_SUPPORTED_LANGUAGES, LFM3_OTHER_LANGUAGE_OPTION];
   const taskLabels = [
     "code, technical syntax, or structured tabular data",
     "multi-paragraph prose, detailed notes, or mixed topics",
     "a brief list, short reminder, or quick memo"
   ];
-  const res = await raceWithAbort(
-    clf(sample, taskLabels, { hypothesis_template: "This note is {}." }),
-    signal
-  );
-  checkAborted(signal);
-  const top = res.labels[0];
+  return {
+    langOptions,
+    taskLabels,
+    questions: [
+      {
+        type: "choice",
+        instructions: "Respond: what language is this?",
+        options: langOptions,
+        descriptions: {
+          [LFM3_OTHER_LANGUAGE_OPTION]: "another language not listed"
+        }
+      },
+      {
+        type: "noul",
+        instructions: "Is this document tricky?",
+        descriptions: {
+          true: "yes, it contains code, tables, technical syntax, dense multi-paragraph prose, mixed topics, or messy unformatted text that needs careful structuring",
+          false: "no, it is a short, simple note, brief list, reminder, or quick memo"
+        }
+      },
+      {
+        type: "choice",
+        instructions: "What kind of note is this?",
+        options: taskLabels
+      }
+    ]
+  };
+}
+
+export function pickAutoModel({ text, langRes, trickyRes, taskRes, taskLabels }) {
+  const detectedLanguage = langRes?.labels?.[0] || LFM3_OTHER_LANGUAGE_OPTION;
+  const supportsLFM3 = detectedLanguage !== LFM3_OTHER_LANGUAGE_OPTION;
+  const isTricky = trickyRes ? trickyRes.labels?.[0] === "true" : true;
+  const top = taskRes?.labels?.[0];
   const hasCodeOrTable = /```|\|.+\|/.test(text);
 
-  if (top === taskLabels[0] && (text.length >= 140 || hasCodeOrTable)) return "qwen2b";
-  if (top === taskLabels[1] || text.length > 1600) return supportsLFM3 ? "lfm3" : "qwen2b";
-  return "qwen08b";
+  let key = "qwen08b";
+  if (isTricky) {
+    if (top === taskLabels[0] || hasCodeOrTable) {
+      key = "qwen2b";
+    } else {
+      key = supportsLFM3 ? "lfm3" : "qwen2b";
+    }
+  }
+  return { key, detectedLanguage, supportsLFM3, isTricky };
+}
+
+export async function routeModel(text, signal, onStatus) {
+  const sample = text.slice(0, 1800);
+  const clf = await loadClassifier(onStatus, signal);
+  checkAborted(signal);
+  if (!signal?.aborted) onStatus?.("Routing input…");
+
+  const { taskLabels, questions } = buildAutoRoutingQuestions();
+  const [langRes, trickyRes, taskRes] = await raceWithAbort(clf.decide(sample, questions), signal);
+  checkAborted(signal);
+
+  const { key, detectedLanguage } = pickAutoModel({ text, langRes, trickyRes, taskRes, taskLabels });
+  if (!signal?.aborted) {
+    onStatus?.(`Auto detected ${detectedLanguage} → selected ${WEBGPU_MODELS[key].label}…`);
+  }
+  return key;
 }
 
 export async function callOpenAICompat(p, system, user, maxTokens, signal, appTitle = "Workspace") {
@@ -394,7 +486,6 @@ export async function resolveRunner({ selectedBackend, providers, text, signal, 
   if (key === "auto") {
     key = await routeModel(text, signal, onStatus);
     checkAborted(signal);
-    onStatus?.(`Auto selected ${WEBGPU_MODELS[key].label}…`);
   }
   const fn = await loadGen(key, signal, onStatus);
   checkAborted(signal);

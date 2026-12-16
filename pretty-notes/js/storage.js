@@ -67,9 +67,38 @@ met with design and eng today need to tighten up the mobile drawer spacing check
   }
 ];
 
-export function deriveTitle(body) {
+export function deriveTitle(body, explicitTitle = "") {
+  const cleanTitle = (explicitTitle || "").trim();
+  if (cleanTitle) return cleanTitle.slice(0, 60);
   const line = (body || "").split("\n").find(l => l.trim());
   return line ? line.replace(/^#+\s*/, "").trim().slice(0, 34) || "Untitled note" : "Untitled note";
+}
+
+export function extractEditableTitle(note) {
+  if (typeof note?.title === "string") return note.title;
+  const firstLine = (note?.body || "").split("\n")[0] || "";
+  const headingMatch = firstLine.match(/^#\s+(.+)$/);
+  return headingMatch ? headingMatch[1].trim() : "";
+}
+
+export function buildExportMarkdown(note) {
+  const body = note?.body || "";
+  const title = (note?.title || "").trim();
+  if (!title) return body;
+  const firstLine = body.split("\n").find(l => l.trim()) || "";
+  if (firstLine.replace(/^#+\s*/, "").trim().toLowerCase() === title.toLowerCase()) {
+    return body;
+  }
+  return body.trim() ? `# ${title}\n\n${body}` : `# ${title}\n`;
+}
+
+export function formatDateTimeLabel(ts) {
+  if (!ts) return "Just now";
+  const d = new Date(ts);
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${months[d.getMonth()]} ${d.getDate()} ${hh}:${mm}`;
 }
 
 export function loadNotesState() {
